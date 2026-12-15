@@ -1,6 +1,6 @@
 # claude-dictation
 
-Speak your Claude Code prompts. Push a hotkey, talk, push it again. Local Whisper transcribes the audio, Claude Haiku turns it into the prompt you meant (using the project's glossary and `CLAUDE.md`), and it is pasted into Claude, either straight away or after you check it in an optional preview.
+Speak your Claude Code prompts. Push a hotkey, talk, push it again. Local Whisper transcribes the audio, Claude (Haiku, or Sonnet in structure mode) turns it into the prompt you meant (using the project's glossary and `CLAUDE.md`), and it is pasted into Claude, either straight away or after you check it in an optional preview.
 
 ```
 HOST (Arch/KDE)                                   VM (Arch, KDE 6.8 Wayland)          
@@ -10,7 +10,7 @@ mic → EasyEffects → processed source              ICH9 HDA input ("Built-in 
                                                   dictate daemon  (hotkey: dictate toggle)
                                                    ├ pw-record 16 kHz mono
                                                    ├ faster-whisper small.en, CPU int8  (~0.9 s)
-                                                   ├ Claude Haiku 5.5 cleanup + project context
+                                                   ├ Claude cleanup + project context  
                                                    ├ kdialog preview / edit
                                                    └ wl-copy + Ctrl+Shift+V  (or kwin-type)
                                                   Claude Code hook → "current project" file
@@ -64,11 +64,11 @@ Measured on this VM: 11 s clip, warm model, `beam_size=1`, int8, 8 threads:
 | **Claude Code `/voice`** | live, streaming | Tuned for code; adds project name and branch as hints | none | Built into the CLI, uses your claude.ai login, no token cost. No rewrite step and no glossary. Good for short replies, and the quickest way to test the VM mic |
 | Cloud STT (OpenAI, Groq, Deepgram, ElevenLabs…) | ~0.3–1 s | Best, with keyterm prompts | API key | Audio leaves the machine and costs per minute. Local is fast enough here |
 
-## Cleanup with Claude Haiku
+## Cleanup with Claude (Haiku for clean mode, Sonnet for structure mode)
 
-- Model `claude-haiku-5-5`, with `thinking: {type: "disabled"}` and `effort: "low"` for the lowest latency. At $0.10 / $0.50 per million tokens, one dictation with full context costs a small fraction of a cent.
+- Clean mode uses `claude-haiku-5-5`, with `thinking: {type: "disabled"}` and `effort: "low"` for the lowest latency. At $0.10 / $0.50 per million tokens, one dictation with full context costs a small fraction of a cent.
 - The system prompt is in [claude_dictation/prompts/cleanup.md](claude_dictation/prompts/cleanup.md). Its main rule is that Haiku must **never answer** the dictation, because a spoken question is otherwise the classic failure mode. It also removes filler and false starts, applies "no wait, …" corrections, converts spoken code forms (`dash dash dry run` → `--dry-run`), corrects mis-hearings only toward glossary terms that sound similar, and never adds requirements.
-- A `structure` mode (separate hotkey) lays longer dictations out at a glance: a short lead, numbered steps if you gave an order, bullets with a bold name and sub-bullets, and your closing ask. Haiku returns a fixed JSON shape and the script renders it, so the layout is guaranteed. Structure mode thinks at medium effort (about 4–6 s) because without thinking it dropped details on long dictations. `DICTATE_STRUCTURE_EFFORT=off` makes it about 2.5 s. A `raw` mode skips Haiku.
+- A `structure` mode (separate hotkey) lays longer dictations out at a glance: a short lead, numbered steps if you gave an order, bullets with a bold name and sub-bullets, and your closing ask. The model returns a fixed JSON shape and the script renders it, so the layout is guaranteed. Structure mode runs on **Claude Sonnet 5.5 at high effort** (about 2.5 s, about 1.2 cents a dictation). In a replay of 19 real dictations, Haiku repeated the lead as bullets and added things you hadn't said; Sonnet did neither, at about the same speed. If Sonnet's safety check ever declines a dictation, the API re-runs it on a substitute model in the same call. Change the model or effort with `DICTATE_STRUCTURE_MODEL` and `DICTATE_STRUCTURE_EFFORT`. Clean mode stays on Haiku (about 1.3 s). A `raw` mode skips the cleanup.
 - Safety nets: if the API fails, refuses, or has no key, you get the raw transcript with a warning in the preview. If the cleanup is much longer than what you said, the preview warns that Haiku may have answered instead of rewriting.
 
 ### Project context
@@ -211,7 +211,7 @@ Middle-click starts or stops dictation.
   - `errors`: only problems.
   - `none`: nothing.
 
-**Project glossary.** Add `.claude/dictation.md` to projects with unusual names. To see what Haiku is given:
+**Project glossary.** Add `.claude/dictation.md` to projects with unusual names. To see what Claude is given:
 ```bash
 dictate context
 ```
@@ -250,7 +250,7 @@ echo "um so like can you uh add a dash dash dry run flag to deploy dot sh" | ~/.
 | `daemon.py` | The service: one recording at a time, finished recordings queued as jobs for a single worker |
 | `audio.py` | Recording with `pw-record`, pause detection for auto-stop, silence check, WAV loading |
 | `transcribe.py` | faster-whisper, steered by the glossary |
-| `cleanup.py` | The Haiku call with a reused client, and the structure-mode schema and layout |
+| `cleanup.py` | The Claude call (Haiku for clean mode, Sonnet for structure mode) with a reused client, and the structure-mode schema and layout |
 | `project.py` | The current project, its context and glossary, and the Claude Code hook |
 | `deliver.py` | Paste or type into the right window, with the paste key chosen per window |
 | `clipboard.py` | Rich (HTML + Markdown) clipboard through `clip/wl-copy-multi` |

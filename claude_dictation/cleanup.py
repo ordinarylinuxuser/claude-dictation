@@ -5,7 +5,12 @@ import json
 import os
 import threading
 
-from .config import CLAUDE_MODEL, CONFIG_DIR, PROMPT_FILE, STRUCTURE_EFFORT, log
+from .config import CLAUDE_MODEL, CONFIG_DIR, PROMPT_FILE, STRUCTURE_EFFORT, STRUCTURE_MODEL, log
+
+# Models that can be re-run on a substitute model by the API if their safety classifier declines.
+# Haiku 5.5 has no server-side fallback.
+FALLBACK_MODELS = {"claude-sonnet-5-5", "claude-opus-5-5", "claude-opus-5", "claude-fable-5-1", "claude-fable-5-2"}
+FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
 # Structure mode returns this shape, so the at-a-glance layout is guaranteed by code, not left to the model.
 STRUCTURE_SCHEMA = {
@@ -75,6 +80,7 @@ class Cleaner:
         self._client = None
         self._key: str | None = None
         self._lock = threading.Lock()
+        self.last_model: str | None = None  # the model that actually answered (a fallback included)
 
     def _get_client(self):
         import anthropic
@@ -110,21 +116,25 @@ class Cleaner:
             user += f"<mode>{mode}</mode>\n\n"
         user += f"<transcript>\n{transcript}\n</transcript>"
         # Clean mode: no thinking, low effort (fastest; disabled thinking is accepted on Haiku 5.5 at effort <= high).
+        model, timeout = CLAUDE_MODEL, 20.0
         thinking: dict = {"type": "disabled"}
         output_config: dict = {"effort": "low"}
         if mode == "structure":
+            model, timeout = STRUCTURE_MODEL, 60.0
             output_config["format"] = {"type": "json_schema", "schema": STRUCTURE_SCHEMA}
-            if STRUCTURE_EFFORT != "off":
+            if STRUCTURE_EFFORT == "off":  # Sonnet 5.5 turns thinking off with between_tools, not disabled
+                thinking = {"type": "between_tools"} if model == "claude-sonnet-5-5" else {"type": "disabled"}
+            else:
                 thinking, output_config["effort"] = {"type": "adaptive"}, STRUCTURE_EFFORT
+        request = dict(model=model, max_tokens=16000, system=load_system_prompt(), thinking=thinking,
+                       output_config=output_config, messages=[{"role": "user", "content": user}])
         try:
-            resp = self._get_client().messages.create(
-                model=CLAUDE_MODEL,
-                max_tokens=8000,  # room for thinking plus the text
-                system=load_system_prompt(),
-                thinking=thinking,
-                output_config=output_config,
-                messages=[{"role": "user", "content": user}],
-            )
+            client = self._get_client().with_options(timeout=timeout)
+            if model in FALLBACK_MODELS:  # a declined request is re-run on a substitute model, same call
+                resp = client.beta.messages.create(betas=[FALLBACK_BETA], fallbacks="default", **request)
+            else:
+                resp = client.messages.create(**request)
+            self.last_model = resp.model
         except TypeError as e:  # the SDK raises this when it finds no credentials at all
             if "authentication" not in str(e):
                 raise

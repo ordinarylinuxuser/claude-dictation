@@ -92,7 +92,8 @@ if [[ ! -e "$CONFIG/env" ]]; then
 # Claude Dictation settings (DICTATE_*). Uncomment to change; then: systemctl --user restart dictate
 #DICTATE_WHISPER_MODEL=small.en        # large-v3-turbo: more accurate, ~3x slower
 #DICTATE_NOTIFY=all                    # all | results (the tray shows progress) | errors | none
-#DICTATE_STRUCTURE_EFFORT=medium       # off: faster structure mode, may drop details
+#DICTATE_STRUCTURE_MODEL=claude-sonnet-5-5  # structure mode; claude-haiku-5-5 is cheaper but repeats and adds more
+#DICTATE_STRUCTURE_EFFORT=high         # low..max; off: no reasoning, fastest, may drop details
 #DICTATE_PASTE_KEYS=auto               # auto | ctrl+v | ctrl+shift+v
 #DICTATE_PASTE_KEYS_FALLBACK=ctrl+shift+v
 #DICTATE_RICH_PASTE=1                  # 0: plain-text clipboard only

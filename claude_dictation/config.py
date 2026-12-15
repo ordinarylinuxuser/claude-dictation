@@ -42,10 +42,12 @@ SPEECH_LEVEL = float(env("SPEECH_LEVEL", "0.012"))     # RMS above this counts a
 SILENT_PEAK = 0.0005                                   # a whole recording below this is a dead mic
 
 # Cleanup
-CLAUDE_MODEL = env("CLAUDE_MODEL", "claude-haiku-5-5")
-# Structure mode thinks a little before laying the text out; without thinking, Haiku drops details on
-# long dictations. "off" = no thinking at low effort (faster, ~2.5 s instead of ~4.7 s).
-STRUCTURE_EFFORT = env("STRUCTURE_EFFORT", "medium")
+CLAUDE_MODEL = env("CLAUDE_MODEL", "claude-haiku-5-5")          # clean mode: fast and cheap
+# Structure mode reorganises what you said, which Haiku got wrong too often (repeating the lead as
+# bullets, adding things you never said). In a replay of 19 real dictations Sonnet 5.5 at high effort
+# had no repeats and a third fewer added words, at about the same speed (~2.5 s), for ~1.2 cents each.
+STRUCTURE_MODEL = env("STRUCTURE_MODEL", "claude-sonnet-5-5")
+STRUCTURE_EFFORT = env("STRUCTURE_EFFORT", "high")              # low..max, or "off": no reasoning, fastest
 
 # Delivery
 DELIVERY = env("DELIVERY", "paste")                    # paste | type | clipboard | print

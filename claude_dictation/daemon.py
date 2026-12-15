@@ -22,7 +22,7 @@ from pathlib import Path
 from . import history, windows
 from .audio import Recorder, peak_level
 from .cleanup import Cleaner
-from .config import (APP, CLAUDE_MODEL, DELIVERY, KEEP_AUDIO, MAX_SECONDS, RUNTIME, SILENT_PEAK, SOCK,
+from .config import (APP, DELIVERY, KEEP_AUDIO, MAX_SECONDS, RUNTIME, SILENT_PEAK, SOCK,
                      WHISPER_MODEL, autostop_enabled, default_mode, log, preview_enabled)
 from .deliver import deliver
 from .notify import Notifier, describe
@@ -170,7 +170,8 @@ class Daemon:
             job.notify("cleaning", line)
         cleaned, warning = self.clean(raw, context, job.mode)
         t2 = time.monotonic()
-        log(f"job {job.id}: stt {t1 - t0:.2f}s, cleanup {t2 - t1:.2f}s, project={project}")
+        model = self.clean.last_model if job.mode != "raw" else None
+        log(f"job {job.id}: stt {t1 - t0:.2f}s, cleanup {t2 - t1:.2f}s ({model}), project={project}")
         if job.show_preview:
             self.stage = "reviewing"
             job.notify("review", "Edit if needed, then OK to paste.")
@@ -190,7 +191,7 @@ class Daemon:
             job.notify("cancelled", "Discarded in the preview.")
         history.append({"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "project": str(project or ""),
                         "mode": job.mode, "audio_s": round(job.duration, 2), "stt_s": round(t1 - t0, 2),
-                        "cleanup_s": round(t2 - t1, 2), "whisper": WHISPER_MODEL, "claude": CLAUDE_MODEL,
+                        "cleanup_s": round(t2 - t1, 2), "whisper": WHISPER_MODEL, "claude": model,
                         "raw": raw, "cleaned": cleaned, "final": final, "warning": warning, "delivery": result})
 
     def repaste(self) -> str:

@@ -9,7 +9,8 @@ from . import ipc, windows
 from .audio import peak_level
 from .cleanup import api_key
 from .clipboard import clip_helper
-from .config import (APP, CONFIG_DIR, HOME, NOTIFY_LEVEL, REPO_DIR, RUNTIME, SOURCE, VENV_PYTHON, autostop_enabled,
+from .config import (APP, CLAUDE_MODEL, CONFIG_DIR, HOME, NOTIFY_LEVEL, REPO_DIR, RUNTIME, SOURCE, STRUCTURE_EFFORT,
+                     STRUCTURE_MODEL, VENV_PYTHON, autostop_enabled,
                      default_mode, preview_enabled)
 from .project import resolve_project
 
@@ -50,6 +51,7 @@ def run(mic: bool) -> int:
           optional=True)
     print(f"      default mode: {default_mode()} · preview: {'on' if preview_enabled() else 'off'}"
           f" · auto-stop: {'on' if autostop_enabled() else 'off'} · notifications: {NOTIFY_LEVEL}")
+    print(f"      cleanup: clean mode {CLAUDE_MODEL} · structure mode {STRUCTURE_MODEL} ({STRUCTURE_EFFORT} effort)")
     if mic:
         wav = RUNTIME / "dictate-mic-check.wav"
         cmd = ["pw-record", "--rate", "16000", "--channels", "1", "--format", "s16"] + \
