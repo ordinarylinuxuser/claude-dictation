@@ -23,10 +23,10 @@ from . import history, windows
 from .audio import Recorder, peak_level
 from .cleanup import Cleaner
 from .config import (APP, DELIVERY, KEEP_AUDIO, MAX_SECONDS, RUNTIME, SILENT_PEAK, SOCK,
-                     WHISPER_MODEL, autostop_enabled, default_mode, log, preview_enabled)
+                     WHISPER_MODEL, autostop_enabled, default_mode, log, preview_enabled, tech_enabled)
 from .deliver import deliver
 from .notify import Notifier, describe
-from .project import project_context, resolve_project
+from .project import lexicon_files, project_context, resolve_project
 from .transcribe import Transcriber
 
 STAGE_TEXT = {"transcribing": "transcribing", "cleaning": "tidying up", "reviewing": "waiting for your review",
@@ -40,6 +40,7 @@ class Job:
     project: str | None
     show_preview: bool
     autostop: bool
+    tech: bool
     wav: Path
     recorder: Recorder
     notify: Notifier = field(default_factory=Notifier)
@@ -76,7 +77,7 @@ class Daemon:
 
     # ------------------------------------------------------------ recording
 
-    def start(self, mode: str, project: str | None, show_preview: bool | None) -> str:
+    def start(self, mode: str, project: str | None, show_preview: bool | None, tech: bool | None = None) -> str:
         if self.recording:
             return "already recording"
         RUNTIME.mkdir(parents=True, exist_ok=True)
@@ -85,14 +86,15 @@ class Daemon:
         wav = RUNTIME / f"{APP}-{int(time.time() * 1000)}-{job_id}.wav"
         on_pause = (lambda: self.handle({"cmd": "stop", "job": job_id, "auto": True})) if autostop else None
         job = Job(job_id, mode, project, preview_enabled() if show_preview is None else show_preview,
-                  autostop, wav, Recorder(wav, on_pause))
+                  autostop, tech_enabled() if tech is None else tech, wav, Recorder(wav, on_pause))
         job.recorder.start()
         self.recording = job
         timer = threading.Timer(MAX_SECONDS, lambda: self.handle({"cmd": "stop", "job": job_id}))
         timer.daemon = True
         timer.start()
         self.clean.warm()  # opens the API connection while you talk
-        line = describe(mode, job.show_preview, resolve_project(project), autostop)
+        proj = resolve_project(project)
+        line = describe(mode, job.show_preview, proj, autostop, job.tech, bool(lexicon_files(proj)))
         if self.pending:
             line += f" · {self.pending} earlier still in progress"
         job.notify("recording", line)
@@ -155,8 +157,9 @@ class Daemon:
                                  "Test with: dictate doctor --mic")
             return
         project = resolve_project(job.project)
-        context, terms = project_context(project)
-        line = describe(job.mode, job.show_preview, project)
+        tech = job.tech and job.mode != "raw"
+        context, terms = project_context(project, tech)
+        line = describe(job.mode, job.show_preview, project, tech=tech, lexicon=bool(lexicon_files(project)))
         self.stage = "transcribing"
         job.notify("transcribing", f"{job.duration:.0f} s of audio · {line}")
         raw = self.transcribe(job.wav, terms)
@@ -168,10 +171,11 @@ class Daemon:
         if job.mode != "raw":
             self.stage = "cleaning"
             job.notify("cleaning", line)
-        cleaned, warning = self.clean(raw, context, job.mode)
+        cleaned, warning = self.clean(raw, context, job.mode, tech)
         t2 = time.monotonic()
         model = self.clean.last_model if job.mode != "raw" else None
-        log(f"job {job.id}: stt {t1 - t0:.2f}s, cleanup {t2 - t1:.2f}s ({model}), project={project}")
+        log(f"job {job.id}: stt {t1 - t0:.2f}s, cleanup {t2 - t1:.2f}s ({model}{', tech' if tech else ''}), "
+            f"project={project}")
         if job.show_preview:
             self.stage = "reviewing"
             job.notify("review", "Edit if needed, then OK to paste.")
@@ -190,7 +194,7 @@ class Daemon:
         else:
             job.notify("cancelled", "Discarded in the preview.")
         history.append({"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "project": str(project or ""),
-                        "mode": job.mode, "audio_s": round(job.duration, 2), "stt_s": round(t1 - t0, 2),
+                        "mode": job.mode, "tech": tech, "audio_s": round(job.duration, 2), "stt_s": round(t1 - t0, 2),
                         "cleanup_s": round(t2 - t1, 2), "whisper": WHISPER_MODEL, "claude": model,
                         "raw": raw, "cleaned": cleaned, "final": final, "warning": warning, "delivery": result})
 
@@ -219,6 +223,8 @@ class Daemon:
             "mode": job.mode if job else default_mode(), "default_mode": default_mode(),
             "preview": job.show_preview if job else preview_enabled(),
             "autostop": rec.autostop if rec else autostop_enabled(),
+            "tech": job.tech if job else tech_enabled(), "default_tech": tech_enabled(),
+            "lexicon": bool(lexicon_files(resolve_project())),
             "seconds": round(rec.recorder.seconds) if rec else 0,
             "project": str(resolve_project() or ""), "whisper": WHISPER_MODEL,
             "recording": bool(rec), "busy": bool(self.pending),
@@ -230,9 +236,11 @@ class Daemon:
             if cmd == "toggle":
                 if self.recording:
                     return self.stop()
-                return self.start(req.get("mode") or default_mode(), req.get("project"), req.get("preview"))
+                return self.start(req.get("mode") or default_mode(), req.get("project"), req.get("preview"),
+                                  req.get("tech"))
             if cmd == "start":
-                return self.start(req.get("mode") or default_mode(), req.get("project"), req.get("preview"))
+                return self.start(req.get("mode") or default_mode(), req.get("project"), req.get("preview"),
+                                  req.get("tech"))
             if cmd == "stop":
                 return self.stop(req.get("job"), req.get("auto", False))
             if cmd == "cancel":

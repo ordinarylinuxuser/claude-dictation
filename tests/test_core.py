@@ -11,7 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from claude_dictation import clipboard, cleanup, deliver, project, windows  # noqa: E402
+from claude_dictation import clipboard, cleanup, deliver, lexicon, project, windows  # noqa: E402
 from claude_dictation.audio import FRAME_SECONDS, PauseDetector  # noqa: E402
 from claude_dictation.notify import describe  # noqa: E402
 
@@ -59,6 +59,69 @@ class Glossary(unittest.TestCase):
             self.assertEqual(terms, ["atlas", "Orbit"])
 
 
+class Lexicon(unittest.TestCase):
+    def test_only_with_tech_and_only_code_names_as_hints(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "atlas"
+            (p / ".claude").mkdir(parents=True)
+            (p / ".claude" / "dictation-lexicon.md").write_text('- "the little icon" → the tray icon (`tray.py`)\n')
+            ctx, terms = project.project_context(p)
+            self.assertNotIn("<lexicon", ctx)
+            ctx, terms = project.project_context(p, tech=True)
+            self.assertIn('<lexicon source=".claude/dictation-lexicon.md">', ctx)
+            self.assertEqual(terms, ["atlas", "tray.py"])
+
+    def test_leading_comment(self):
+        self.assertEqual(lexicon.leading_comment('#!/usr/bin/env python3\n"""Records audio.\n\nMore."""'),
+                         "Records audio.")
+        self.assertEqual(lexicon.leading_comment("// Copyright 2024 X\n// Drives the app for an agent.\nfoo()"),
+                         "Drives the app for an agent.")
+        self.assertEqual(lexicon.leading_comment("import os\n# later comment"), "")
+
+    def test_digest_reads_outline_but_never_secrets(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "README.md").write_text("# Atlas\nShips orders.")
+            (root / "src").mkdir()
+            (root / "src" / "orders.py").write_text('"""Order service."""\nclass OrderService:\n    pass\n'
+                                                    "def _private(): pass\ndef ship(): pass\n")
+            (root / ".env").write_text("API_KEY=sk-secret")
+            (root / "node_modules" / "x").mkdir(parents=True)
+            (root / "node_modules" / "x" / "index.js").write_text("export function leaked() {}")
+            text = lexicon.digest(root)
+            self.assertIn("src/orders.py — Order service. [OrderService, ship]", text)
+            self.assertIn("Ships orders.", text)
+            self.assertNotIn("sk-secret", text)
+            self.assertNotIn("leaked", text)
+
+    def test_scan_writes_a_draft_beside_an_existing_lexicon(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            real = lexicon.draft
+            lexicon.draft = lambda r, existing=None: ("# Technical lexicon: x\n- new", {"model": "m"})
+            try:
+                out, _ = lexicon.scan(root)
+                self.assertEqual(out, root / ".claude" / "dictation-lexicon.md")
+                out.write_text(out.read_text() + "- mine, edited by hand\n")
+                out2, _ = lexicon.scan(root)
+                self.assertEqual(out2.name, "dictation-lexicon.draft.md")
+                self.assertIn("mine, edited by hand", out.read_text())
+                lexicon.scan(root, replace=True)
+                self.assertIn("mine, edited by hand", (root / ".claude" / "dictation-lexicon.md.bak").read_text())
+            finally:
+                lexicon.draft = real
+
+
+class Reasoning(unittest.TestCase):
+    def test_off_and_models(self):
+        self.assertEqual(cleanup.reasoning("claude-sonnet-5-5", "off")[0], {"type": "between_tools"})
+        self.assertEqual(cleanup.reasoning("claude-haiku-5-5", "off")[0], {"type": "disabled"})
+        self.assertEqual(cleanup.reasoning("claude-opus-5-5", "high"), ({"type": "adaptive"}, {"effort": "high"}))
+        self.assertEqual(cleanup.pick_model("clean", False)[0], cleanup.CLAUDE_MODEL)
+        self.assertEqual(cleanup.pick_model("clean", True)[0], cleanup.TECH_MODEL)
+        self.assertEqual(cleanup.pick_model("structure", True)[0], cleanup.STRUCTURE_MODEL)
+
+
 class Pauses(unittest.TestCase):
     def frames(self, det, levels):
         return [det.feed(x) for x in levels]
@@ -99,6 +162,9 @@ class Describe(unittest.TestCase):
     def test_line(self):
         self.assertEqual(describe("structure", False, Path("/x/atlas"), autostop=True),
                          "Structure mode · pastes directly · stops after a pause · atlas")
+        self.assertEqual(describe("clean", True, tech=True, lexicon=False),
+                         "Clean mode · preview · technical wording (no lexicon)")
+        self.assertEqual(describe("raw", True, tech=True), "Raw mode · preview")
 
 
 class Settings(unittest.TestCase):
@@ -116,6 +182,9 @@ class Settings(unittest.TestCase):
                 self.assertTrue(config.set_preview("toggle"))
                 self.assertFalse(config.set_autostop("off"))
                 self.assertFalse(config.autostop_enabled())
+                self.assertFalse(config.tech_enabled())
+                self.assertTrue(config.set_tech("toggle"))
+                self.assertTrue(config.tech_enabled())
             finally:
                 del os.environ["XDG_STATE_HOME"]
                 importlib.reload(config)

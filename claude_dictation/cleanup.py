@@ -5,7 +5,8 @@ import json
 import os
 import threading
 
-from .config import CLAUDE_MODEL, CONFIG_DIR, PROMPT_FILE, STRUCTURE_EFFORT, STRUCTURE_MODEL, log
+from .config import (CLAUDE_MODEL, CONFIG_DIR, PROMPT_FILE, STRUCTURE_EFFORT, STRUCTURE_MODEL, TECH_EFFORT,
+                     TECH_MODEL, log)
 
 # Models that can be re-run on a substitute model by the API if their safety classifier declines.
 # Haiku 5.5 has no server-side fallback.
@@ -73,6 +74,22 @@ def api_key() -> str | None:
     return f.read_text().strip() if f.is_file() else None
 
 
+def reasoning(model: str, effort: str) -> tuple[dict, dict]:
+    """(thinking, output_config) for an effort level, where "off" means no reasoning at all."""
+    if effort == "off":  # Sonnet 5.5 turns thinking off with between_tools; the others take disabled
+        return ({"type": "between_tools"} if model == "claude-sonnet-5-5" else {"type": "disabled"}), {"effort": "low"}
+    return {"type": "adaptive"}, {"effort": effort}
+
+
+def pick_model(mode: str, tech: bool) -> tuple[str, str, float]:
+    """(model, effort, timeout) for a dictation."""
+    if mode == "structure":
+        return STRUCTURE_MODEL, STRUCTURE_EFFORT, 60.0
+    if tech:
+        return TECH_MODEL, TECH_EFFORT, 30.0
+    return CLAUDE_MODEL, "off", 20.0  # clean mode: no reasoning, fastest
+
+
 class Cleaner:
     """Keeps one API client, so its HTTPS connection is reused instead of re-opened per dictation."""
 
@@ -102,30 +119,29 @@ class Cleaner:
                 log(f"warm-up skipped: {type(e).__name__}")
         threading.Thread(target=run, daemon=True).start()
 
-    def __call__(self, transcript: str, context: str, mode: str = "clean") -> tuple[str, str | None]:
-        """Returns (text, warning). Falls back to the raw transcript on any API problem."""
+    def __call__(self, transcript: str, context: str, mode: str = "clean", tech: bool = False) -> tuple[str, str | None]:
+        """Returns (text, warning). Falls back to the raw transcript on any API problem.
+
+        tech: also translate plain descriptions into technical terms (see "Technical wording" in the prompt)."""
         transcript = transcript.strip()
         if mode == "raw" or not transcript:
             return transcript, None
         import anthropic
 
-        user = ""
+        head = ""
         if context:
-            user += f"<project_context>\n{context}\n</project_context>\n\n"
+            head += f"<project_context>\n{context}\n</project_context>\n\n"
         if mode != "clean":
-            user += f"<mode>{mode}</mode>\n\n"
-        user += f"<transcript>\n{transcript}\n</transcript>"
-        # Clean mode: no thinking, low effort (fastest; disabled thinking is accepted on Haiku 5.5 at effort <= high).
-        model, timeout = CLAUDE_MODEL, 20.0
-        thinking: dict = {"type": "disabled"}
-        output_config: dict = {"effort": "low"}
+            head += f"<mode>{mode}</mode>\n\n"
+        if tech:
+            head += "<technical_wording>on</technical_wording>\n\n"
+        # The system prompt and project context repeat from one dictation to the next: cache them.
+        user: list[dict] = [{"type": "text", "text": head, "cache_control": {"type": "ephemeral"}}] if head else []
+        user.append({"type": "text", "text": f"<transcript>\n{transcript}\n</transcript>"})
+        model, effort, timeout = pick_model(mode, tech)
+        thinking, output_config = reasoning(model, effort)
         if mode == "structure":
-            model, timeout = STRUCTURE_MODEL, 60.0
             output_config["format"] = {"type": "json_schema", "schema": STRUCTURE_SCHEMA}
-            if STRUCTURE_EFFORT == "off":  # Sonnet 5.5 turns thinking off with between_tools, not disabled
-                thinking = {"type": "between_tools"} if model == "claude-sonnet-5-5" else {"type": "disabled"}
-            else:
-                thinking, output_config["effort"] = {"type": "adaptive"}, STRUCTURE_EFFORT
         request = dict(model=model, max_tokens=16000, system=load_system_prompt(), thinking=thinking,
                        output_config=output_config, messages=[{"role": "user", "content": user}])
         try:
@@ -135,6 +151,9 @@ class Cleaner:
             else:
                 resp = client.messages.create(**request)
             self.last_model = resp.model
+            u = resp.usage
+            log(f"cleanup: {resp.model}, {u.input_tokens} in (+{u.cache_read_input_tokens or 0} cached, "
+                f"+{u.cache_creation_input_tokens or 0} cache write), {u.output_tokens} out")
         except TypeError as e:  # the SDK raises this when it finds no credentials at all
             if "authentication" not in str(e):
                 raise

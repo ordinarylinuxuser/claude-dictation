@@ -20,6 +20,8 @@ NOTICES = {
     "cancelled":    ("Cancelled",             "dialog-cancel",          "done"),
     "too-short":    ("Too short",             "dialog-cancel",          "done"),
     "setting":      ("Setting changed",       "configure",              "done"),
+    "scanning":     ("Drafting lexicon",      "system-search",          "progress"),
+    "scanned":      ("Lexicon drafted",       "document-new",           "attention"),
     "no-speech":    ("No speech heard",       "audio-input-microphone", "attention"),
     "silent":       ("Microphone is silent",  "dialog-warning",         "attention"),
     "check":        ("Check the result",      "dialog-warning",         "attention"),
@@ -62,9 +64,12 @@ class Notifier:
                 pass
 
 
-def describe(mode: str, show_preview: bool, project: Path | None = None, autostop: bool = False) -> str:
+def describe(mode: str, show_preview: bool, project: Path | None = None, autostop: bool = False,
+             tech: bool = False, lexicon: bool = True) -> str:
     """The one-line context under in-progress notifications and in the tray."""
     parts = [f"{mode.capitalize()} mode", "preview" if show_preview else "pastes directly"]
+    if tech and mode != "raw":
+        parts.append("technical wording" + ("" if lexicon else " (no lexicon)"))
     if autostop:
         parts.append("stops after a pause")
     if project:

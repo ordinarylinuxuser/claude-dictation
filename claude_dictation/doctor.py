@@ -10,9 +10,9 @@ from .audio import peak_level
 from .cleanup import api_key
 from .clipboard import clip_helper
 from .config import (APP, CLAUDE_MODEL, CONFIG_DIR, HOME, NOTIFY_LEVEL, REPO_DIR, RUNTIME, SOURCE, STRUCTURE_EFFORT,
-                     STRUCTURE_MODEL, VENV_PYTHON, autostop_enabled,
-                     default_mode, preview_enabled)
-from .project import resolve_project
+                     STRUCTURE_MODEL, TECH_EFFORT, TECH_MODEL, VENV_PYTHON, autostop_enabled,
+                     default_mode, preview_enabled, tech_enabled)
+from .project import lexicon_files, resolve_project
 
 
 def run(mic: bool) -> int:
@@ -49,9 +49,16 @@ def run(mic: bool) -> int:
     project = resolve_project()
     check(project is not None, f"current project: {project or 'none yet'}", "send a prompt in Claude Code",
           optional=True)
+    lexicons = lexicon_files(project)
+    check(bool(lexicons), "technical lexicon: " + (", ".join(str(p) for _, p in lexicons)
+          or "none for this project"), "dictate lexicon scan", optional=True)
     print(f"      default mode: {default_mode()} · preview: {'on' if preview_enabled() else 'off'}"
-          f" · auto-stop: {'on' if autostop_enabled() else 'off'} · notifications: {NOTIFY_LEVEL}")
-    print(f"      cleanup: clean mode {CLAUDE_MODEL} · structure mode {STRUCTURE_MODEL} ({STRUCTURE_EFFORT} effort)")
+          f" · auto-stop: {'on' if autostop_enabled() else 'off'} · technical wording: "
+          f"{'on' if tech_enabled() else 'off'} · notifications: {NOTIFY_LEVEL}")
+    def effort(e: str) -> str:
+        return "no reasoning" if e == "off" else f"{e} effort"
+    print(f"      cleanup: clean mode {CLAUDE_MODEL} · structure mode {STRUCTURE_MODEL} ({effort(STRUCTURE_EFFORT)})"
+          f" · technical wording {TECH_MODEL} ({effort(TECH_EFFORT)})")
     if mic:
         wav = RUNTIME / "dictate-mic-check.wav"
         cmd = ["pw-record", "--rate", "16000", "--channels", "1", "--format", "s16"] + \

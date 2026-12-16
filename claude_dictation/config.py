@@ -19,6 +19,8 @@ PROJECT_FILE = STATE_DIR / "current-project.json"
 HISTORY_FILE = STATE_DIR / "history.jsonl"
 VENV_PYTHON = HOME / ".local/share/dictate/venv/bin/python"
 PROMPT_FILE = PACKAGE_DIR / "prompts" / "cleanup.md"
+SCAN_PROMPT_FILE = PACKAGE_DIR / "prompts" / "lexicon-scan.md"
+LEXICON_FILES = (".claude/dictation-lexicon.md",)  # per project; personal one: CONFIG_DIR / "lexicon.md"
 MODES = ("clean", "structure", "raw")
 
 
@@ -48,6 +50,13 @@ CLAUDE_MODEL = env("CLAUDE_MODEL", "claude-haiku-5-5")          # clean mode: fa
 # had no repeats and a third fewer added words, at about the same speed (~2.5 s), for ~1.2 cents each.
 STRUCTURE_MODEL = env("STRUCTURE_MODEL", "claude-sonnet-5-5")
 STRUCTURE_EFFORT = env("STRUCTURE_EFFORT", "high")              # low..max, or "off": no reasoning, fastest
+# Technical wording (`dictate tech on`): plain descriptions become the engineering terms the project uses.
+# In a replay of 9 plain-language dictations against drafted lexicons, Haiku added diagnoses and fixes
+# nobody said; Sonnet 5.5 with reasoning off translated faithfully in about 1 s.
+TECH_MODEL = env("TECH_MODEL", "claude-sonnet-5-5")   # clean mode with technical wording
+TECH_EFFORT = env("TECH_EFFORT", "off")               # low..max, or "off": no reasoning, fastest
+SCAN_MODEL = env("SCAN_MODEL", "claude-opus-5-5")               # drafts the lexicon (`dictate lexicon scan`)
+SCAN_EFFORT = env("SCAN_EFFORT", "high")
 
 # Delivery
 DELIVERY = env("DELIVERY", "paste")                    # paste | type | clipboard | print
@@ -117,3 +126,11 @@ def set_mode(value: str) -> str:
     m = MODES[(MODES.index(default_mode()) + 1) % len(MODES)] if value == "next" else value
     _write("mode", m)
     return m
+
+
+def tech_enabled() -> bool:
+    return _read("tech") == "on"
+
+
+def set_tech(value: str) -> bool:
+    return _switch("tech", value, tech_enabled())

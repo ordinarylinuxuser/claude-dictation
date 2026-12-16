@@ -77,6 +77,15 @@ Measured on this VM: 11 s clip, warm model, `beam_size=1`, int8, 8 threads:
 - **What gets sent:** project name, git branch, `.claude/dictation.md` (or `.dictation-glossary.md`) up to 6 KB, `CLAUDE.md` up to 8 KB, top-level file names, and an optional personal `~/.config/dictate/glossary.md`.
 - Glossary terms are also passed to Whisper as `initial_prompt`, so names are recognised correctly in the first place, not only fixed afterwards. Template: [examples/dictation.md](examples/dictation.md).
 
+### Technical wording (optional layer)
+
+Switched on, it rewrites your everyday descriptions in the engineering terms the project uses: "the little icon in the corner stays orange after it pastes" becomes "The tray icon sometimes stays orange even after it has finished pasting." It changes words, never the request: no diagnoses, fixes or files you didn't mention, and anything ambiguous keeps your wording.
+
+- **Switch it** with `dictate tech on|off|toggle`, Meta+Alt+T, or the tray. `dictate toggle --tech` / `--no-tech` overrides it for one dictation. It works in clean and structure mode.
+- **The lexicon** is the per-project reference: `.claude/dictation-lexicon.md`, with sections for the stack, the components (with paths), **plain words → technical terms**, and domain terms. A personal `~/.config/dictate/lexicon.md` applies to every project. It's sent only while the layer is on, and its `backticked` names also become Whisper hints. Template: [examples/dictation-lexicon.md](examples/dictation-lexicon.md).
+- **Draft it from the code** with `dictate lexicon scan` (or the tray's *Draft lexicon from the project's code*). It reads the file list, the README, `CLAUDE.md`, manifests, and each source file's leading comment and top-level names, never `.env` files, keys or data. Then Claude Opus 5.5 drafts the lexicon: about 45 s and 10 to 20 cents for a mid-sized repo. If you already have a lexicon, the draft goes next to it as `dictation-lexicon.draft.md` and keeps your entries; `--replace` overwrites it (keeping a `.bak`). `dictate lexicon show` and `dictate lexicon edit` show and open it.
+- **Model:** Claude Sonnet 5.5 with reasoning off for clean mode (about 1 s); structure mode keeps its own model. In a replay of 9 plain-language dictations, Haiku added diagnoses and fixes nobody said; Sonnet translated faithfully. The system prompt and project context are cached, so a second dictation within five minutes costs about a tenth of a cent. Change it with `DICTATE_TECH_MODEL` / `DICTATE_TECH_EFFORT`, and the scan with `DICTATE_SCAN_MODEL` / `DICTATE_SCAN_EFFORT`.
+
 ## Delivery into the Claude prompt
 
 | Method | Works here? | Notes |
@@ -171,8 +180,9 @@ Optional extras:
 | Meta+Alt+X | `dictate cancel` | Throws away the current recording |
 | Meta+Alt+M | `dictate mode next` | Cycles the default mode: clean, structure, raw |
 | Meta+Alt+V | `dictate repaste` | Pastes the last dictation again into the focused window |
+| Meta+Alt+T | `dictate tech toggle` | Switches technical wording on or off |
 
-Choose other keys at install time, for example `DICTATE_KEY_TOGGLE="Meta+Num+Ins" ./install.sh`. The variables are listed at the top of `install.sh`.
+Choose other keys at install time, for example `DICTATE_KEY_TOGGLE="Meta+Num+Ins" ./install.sh`. The variables are listed at the top of `install.sh`. Running the installer again adds shortcuts that are new and leaves the ones you have.
 
 **How a dictation flows:**
 - **Auto-stop.** The recording ends by itself after a 1.5 s pause once you've started talking, so one key press is enough. Switch it with `dictate autostop off`, or from the tray. Change the pause with `DICTATE_AUTOSTOP_SECONDS`.
@@ -193,14 +203,14 @@ Choose other keys at install time, for example `DICTATE_KEY_TOGGLE="Meta+Num+Ins
 
 Clicking the icon opens its menu:
 - **Start/stop and cancel** the current dictation, and **paste the last dictation again**.
-- **Default mode**, **preview** and **auto-stop** settings.
-- **History** and the **project glossary**, which opens or creates `.claude/dictation.md`.
+- **Default mode**, **preview**, **auto-stop** and **technical wording** settings.
+- **History**, the **project glossary** (opens or creates `.claude/dictation.md`), the **project lexicon**, and **drafting the lexicon** from the project's code.
 - **Restart service** and **hide the icon**.
 
 Middle-click starts or stops dictation.
 
 **Settings from the command line:**
-- `dictate mode structure`, `dictate preview off` and `dictate autostop off` change the defaults. They persist, and the tray follows them.
+- `dictate mode structure`, `dictate preview off`, `dictate autostop off` and `dictate tech on` change the defaults. They persist, and the tray follows them.
 - `dictate status` shows the current state.
 
 **Notifications.** Every dictation uses one bubble that updates in place: Recording, Transcribing, Tidying up, then Pasted (or Copied / Cancelled / Too short).
@@ -246,12 +256,13 @@ echo "um so like can you uh add a dash dash dry run flag to deploy dot sh" | ~/.
 | Module | What it does |
 |---|---|
 | `cli.py` | The `dictate` command and its subcommands |
-| `config.py` | Paths, `DICTATE_*` settings, and the switches you change at runtime (mode, preview, auto-stop) |
+| `config.py` | Paths, `DICTATE_*` settings, and the switches you change at runtime (mode, preview, auto-stop, technical wording) |
 | `daemon.py` | The service: one recording at a time, finished recordings queued as jobs for a single worker |
 | `audio.py` | Recording with `pw-record`, pause detection for auto-stop, silence check, WAV loading |
 | `transcribe.py` | faster-whisper, steered by the glossary |
-| `cleanup.py` | The Claude call (Haiku for clean mode, Sonnet for structure mode) with a reused client, and the structure-mode schema and layout |
-| `project.py` | The current project, its context and glossary, and the Claude Code hook |
+| `cleanup.py` | The Claude call (Haiku for clean mode, Sonnet for structure mode and technical wording) with a reused client and prompt caching, and the structure-mode schema and layout |
+| `project.py` | The current project, its context, glossary and lexicon, and the Claude Code hook |
+| `lexicon.py` | `dictate lexicon scan`: the project digest and the lexicon draft |
 | `deliver.py` | Paste or type into the right window, with the paste key chosen per window |
 | `clipboard.py` | Rich (HTML + Markdown) clipboard through `clip/wl-copy-multi` |
 | `windows.py` | Focused window and switching, through `kdotool` |
@@ -261,10 +272,11 @@ echo "um so like can you uh add a dash dash dry run flag to deploy dot sh" | ~/.
 | `tray.py` | The tray icon |
 | `doctor.py` | `dictate doctor` |
 | `prompts/cleanup.md` | The cleanup system prompt |
+| `prompts/lexicon-scan.md` | The system prompt that drafts a lexicon |
 
 At load time the modules import only the standard library, so quick commands such as the Claude Code hook stay fast. numpy, faster-whisper, anthropic and GTK load only where they're used.
 
-Tests cover the logic that doesn't need audio or a desktop: Markdown to HTML, the structure layout, glossary terms, pause detection, paste keys and the switches. Run them with:
+Tests cover the logic that doesn't need audio or a desktop: Markdown to HTML, the structure layout, glossary and lexicon handling, the scan digest, model choice, pause detection, paste keys and the switches. Run them with:
 ```bash
 python3 -m unittest discover -s tests
 ```

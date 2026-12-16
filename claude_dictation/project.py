@@ -8,7 +8,7 @@ import sys
 import time
 from pathlib import Path
 
-from .config import CONFIG_DIR, PROJECT_FILE, PROJECT_MAX_AGE_H, REPO_DIR, STATE_DIR
+from .config import CONFIG_DIR, LEXICON_FILES, PROJECT_FILE, PROJECT_MAX_AGE_H, REPO_DIR, STATE_DIR
 
 
 def read_head(path: Path, limit: int) -> str:
@@ -73,8 +73,23 @@ def glossary_terms(text: str) -> list[str]:
     return terms
 
 
-def project_context(project: Path | None) -> tuple[str, list[str]]:
-    """Returns (context block for Haiku, vocabulary hints for Whisper)."""
+def lexicon_files(project: Path | None) -> list[tuple[str, Path]]:
+    """(source label, path) of the lexicons that exist: the project's, then your personal one."""
+    found = []
+    if project and project.is_dir():
+        for rel in LEXICON_FILES:
+            if (project / rel).is_file():
+                found.append((rel, project / rel))
+                break
+    if (CONFIG_DIR / "lexicon.md").is_file():
+        found.append(("personal", CONFIG_DIR / "lexicon.md"))
+    return found
+
+
+def project_context(project: Path | None, tech: bool = False) -> tuple[str, list[str]]:
+    """Returns (context block for the cleanup, vocabulary hints for Whisper).
+
+    With tech, the lexicons go in too: they map plain words to the project's technical terms."""
     parts: list[str] = []
     terms: list[str] = []
     if project and project.is_dir():
@@ -104,17 +119,33 @@ def project_context(project: Path | None) -> tuple[str, list[str]]:
         g = read_head(personal, 4000)
         parts.append(f'<glossary source="personal">\n{g}\n</glossary>')
         terms += glossary_terms(g)
+    if tech:
+        for label, f in lexicon_files(project):
+            lx = read_head(f, 12000)
+            parts.append(f'<lexicon source="{label}">\n{lx}\n</lexicon>')
+            terms += re.findall(r"`([^`\n]{1,48})`", lx)  # only code names: the rest are plain phrases
     seen: set[str] = set()
     uniq = [t for t in terms if t and not (t.lower() in seen or seen.add(t.lower()))]
     return "\n\n".join(parts), uniq
+
+
+def _ensure(target: Path, template: str, fallback: str) -> Path:
+    if not target.exists():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        t = REPO_DIR / "examples" / template
+        target.write_text(t.read_text() if t.is_file() else fallback)
+    return target
 
 
 def glossary_path() -> Path:
     """The current project's glossary (created from the template if missing), else the personal one."""
     project = resolve_project()
     target = project / ".claude" / "dictation.md" if project else CONFIG_DIR / "glossary.md"
-    if not target.exists():
-        target.parent.mkdir(parents=True, exist_ok=True)
-        template = REPO_DIR / "examples" / "dictation.md"
-        target.write_text(template.read_text() if template.is_file() else "# Dictation glossary\n\n")
-    return target
+    return _ensure(target, "dictation.md", "# Dictation glossary\n\n")
+
+
+def lexicon_path(project: Path | None = None, create: bool = True) -> Path:
+    """The project's lexicon (created from the template if missing), else the personal one."""
+    project = project or resolve_project()
+    target = project / LEXICON_FILES[0] if project else CONFIG_DIR / "lexicon.md"
+    return _ensure(target, "dictation-lexicon.md", "# Technical lexicon\n\n") if create else target

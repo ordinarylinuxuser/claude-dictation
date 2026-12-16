@@ -5,10 +5,10 @@ import subprocess
 from pathlib import Path
 
 from . import ipc
-from .config import (APP, DESKTOP_ID, HISTORY_FILE, MODES, RUNTIME, autostop_enabled, default_mode,
-                     preview_enabled, set_autostop, set_mode, set_preview)
+from .config import (APP, DESKTOP_ID, HISTORY_FILE, MODES, REPO_DIR, RUNTIME, autostop_enabled, default_mode,
+                     preview_enabled, set_autostop, set_mode, set_preview, set_tech, tech_enabled)
 from .notify import describe
-from .project import glossary_path
+from .project import glossary_path, lexicon_path, resolve_project
 
 COLORS = {"off": "#7f8c8d", "idle": "#3d6a99", "recording": "#d63a3a", "processing": "#d98e04"}
 
@@ -38,7 +38,8 @@ def headline(st: dict | None) -> str:
     if st is None:
         return "Dictation service is not running"
     line = describe(st["mode"], st["preview"], Path(st["project"]) if st["project"] else None,
-                    st["state"] == "recording" and st.get("autostop", False))
+                    st["state"] == "recording" and st.get("autostop", False), st.get("tech", False),
+                    st.get("lexicon", True))
     more = st.get("pending", 0)
     if st["state"] == "recording":
         return f"Recording {st['seconds']} s · {line}" + (f" · {more} earlier in progress" if more else "")
@@ -74,13 +75,16 @@ def run() -> int:
         mode_items[m] = item
     preview_item = Gtk.CheckMenuItem(label="Show preview before pasting")
     autostop_item = Gtk.CheckMenuItem(label="Stop automatically after a pause")
+    tech_item = Gtk.CheckMenuItem(label="Technical wording (use the project's terms)")
     history_item = Gtk.MenuItem(label="Open dictation history")
     glossary_item = Gtk.MenuItem(label="Edit project glossary")
+    lexicon_item = Gtk.MenuItem(label="Edit project lexicon")
+    scan_item = Gtk.MenuItem(label="Draft lexicon from the project's code…")
     restart_item = Gtk.MenuItem(label="Restart dictation service")
     quit_item = Gtk.MenuItem(label="Hide tray icon")
     for w in (header, Gtk.SeparatorMenuItem(), toggle, cancel, repaste, Gtk.SeparatorMenuItem(),
-              *mode_items.values(), preview_item, autostop_item, Gtk.SeparatorMenuItem(),
-              history_item, glossary_item, restart_item, Gtk.SeparatorMenuItem(), quit_item):
+              *mode_items.values(), preview_item, autostop_item, tech_item, Gtk.SeparatorMenuItem(),
+              history_item, glossary_item, lexicon_item, scan_item, restart_item, Gtk.SeparatorMenuItem(), quit_item):
         menu.append(w)
     menu.show_all()
     ind.set_menu(menu)
@@ -107,6 +111,13 @@ def run() -> int:
                          "Preview on: you review each dictation.", "Preview off: dictations paste directly.")
     autostop_item.connect("toggled", on_switch, autostop_enabled, set_autostop,
                           "Auto-stop on: recording ends after a pause.", "Auto-stop off: press the hotkey to stop.")
+    tech_item.connect("toggled", on_switch, tech_enabled, set_tech,
+                      "Technical wording on: plain descriptions become the project's terms.",
+                      "Technical wording off: your words are kept as you said them.")
+    lexicon_item.connect("activate", lambda *_: _open(lexicon_path()))
+    scan_item.connect("activate", lambda *_: subprocess.Popen(
+        [str(REPO_DIR / "dictate.py"), "lexicon", "scan", "--gui"], start_new_session=True,
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
     history_item.connect("activate", lambda *_: HISTORY_FILE.exists() and _open(HISTORY_FILE))
     glossary_item.connect("activate", lambda *_: _open(glossary_path()))
     restart_item.connect("activate", lambda *_: subprocess.Popen(["systemctl", "--user", "restart", APP]))
@@ -129,7 +140,9 @@ def run() -> int:
             dm = default_mode()
             if not mode_items[dm].get_active():
                 mode_items[dm].set_active(True)
-            for item, read in ((preview_item, preview_enabled), (autostop_item, autostop_enabled)):
+            scan_item.set_sensitive(resolve_project() is not None)
+            for item, read in ((preview_item, preview_enabled), (autostop_item, autostop_enabled),
+                               (tech_item, tech_enabled)):
                 if item.get_active() != read():
                     item.set_active(read())
         finally:

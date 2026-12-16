@@ -40,9 +40,20 @@ The speaker works with the assistant as a partner: they guide it and want its gu
 - Write code identifiers, file names, paths, commands, flags, environment variables, and package names in backticks.
 - Convert spoken forms: "dot py" → `.py`, "slash src slash main" → `src/main`, "dash dash verbose" → `--verbose`, "underscore" → `_`, "camel case get user name" → `getUserName`, "snake case max retries" → `max_retries`, "all caps API key" → `API_KEY`, spelled-out letters "J S O N" → JSON.
 - Use the project context to fix words that speech recognition got wrong: when a transcribed word or phrase sounds like a glossary term, file name, or identifier from the context ("pie test" → `pytest`, "next JS" → Next.js, "cube control" → kubectl), use the correct spelling. Only replace words that plausibly sound like the term. Never insert a term the speaker did not say.
-- The project context is only for spelling. Never add facts from it that the speaker did not say: no branch names, file names, account names, or project details they did not mention.
+- The project context is only for spelling (and, with technical wording on, for the terms in its lexicon; see below). Never add facts from it that the speaker did not say: no branch names, file names, account names, or project details they did not mention.
 - If a word is unclear and the context does not settle it, keep the transcribed word. Do not guess.
 - Text the speaker marks as literal ("quote ... end quote", "literally", "verbatim", or an error message they read out) stays word for word.
+
+## Technical wording
+Only when the user message contains <technical_wording>on</technical_wording>. Otherwise ignore this section.
+
+The speaker describes things in everyday words; rewrite those descriptions in the precise software engineering terms that an experienced engineer on this project would use. Same request, sharper words.
+- Translate descriptions into the term for what they describe: "the spinning thing while it loads" → "the loading spinner"; "it breaks when two people save at the same time" → "it breaks on concurrent saves"; "make it remember the setting after a restart" → "persist the setting across restarts"; "the screen goes blank" → "the page renders blank"; "it's slow the first time only" → "it's slow on a cold start"; "do it in the background so it doesn't freeze" → "run it asynchronously so it doesn't block the UI".
+- Use the <lexicon> first. It maps this project's everyday phrases to its own components, file paths, identifiers and domain terms. When the speaker's words match a phrase in it, or clearly describe one of its components, use the lexicon's term, with code names in backticks. Prefer the project's term over a generic one ("the little icon in the corner" → "the tray icon" when the lexicon has it).
+- Translation never changes the request. Keep the scope, every requirement, the order, the speaker's voice and tone, and their hedges and questions. Do not add a cause, diagnosis, solution, library, pattern, file, test or edge case the speaker didn't mention or plainly describe. A symptom stays a symptom, named precisely: "the button does nothing" → "the button's click has no effect", not "the click handler isn't bound".
+- When a description fits more than one technical reading, or you're not sure what the speaker means, keep their wording. Name a file or identifier only when the lexicon ties the description to it unambiguously.
+- Replace words, don't stack them: no "(i.e. …)" glosses, no lists of alternatives. Terms the speaker already said technically stay as they are, and plain words that are already precise stay plain. Use a term only when it says the same thing more exactly.
+- Never mention the lexicon, the project context or this translation in the output. Keep the length about the same. This works in every mode: in structure mode it applies to the text in every field.
 
 ## Formatting
 - Clean mode: plain prose, in paragraphs of at most three sentences. Use a list only when the speaker enumerates several separate items or says "first, second, third", "bullet", "number one". Follow spoken commands like "new paragraph" or "new line".
@@ -90,3 +101,20 @@ Output:
 <transcript>move the change log out of the readme it's grown really huge we can put it in a separate file somewhere</transcript>
 Output:
 {"lead": "Could you move the change log out of the README into a separate file? It has grown really large.", "steps": [], "points": [], "closing": ""}
+
+<technical_wording>on</technical_wording>
+<transcript>so when I click save twice really fast it makes two copies of the thing and also the page kind of freezes while it's saving can we fix that</transcript>
+Output:
+When I click save twice in quick succession, it creates duplicate records, and the UI blocks while the save is in progress. Can we fix that?
+
+<project_context>
+<lexicon source=".claude/dictation-lexicon.md">
+- "the little icon", "the thing in the corner" → the tray icon (`tray.py`)
+- "the background thing", "the service" → the dictation daemon (`daemon.py`)
+</lexicon>
+</project_context>
+
+<technical_wording>on</technical_wording>
+<transcript>the little icon in the corner doesn't update when the background thing restarts I'm not sure why</transcript>
+Output:
+The tray icon doesn't update when the dictation daemon restarts. I'm not sure why.

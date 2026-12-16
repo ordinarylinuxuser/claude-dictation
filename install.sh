@@ -10,7 +10,8 @@
 # Shortcut keys can be chosen with environment variables, e.g.
 #   DICTATE_KEY_TOGGLE="Meta+Num+Ins" ./install.sh
 # DICTATE_KEY_TOGGLE (Meta+Alt+Space), DICTATE_KEY_STRUCTURE (Meta+Alt+S), DICTATE_KEY_CANCEL (Meta+Alt+X),
-# DICTATE_KEY_MODE (Meta+Alt+M), DICTATE_KEY_REPASTE (Meta+Alt+V). Set one to "none" to skip it.
+# DICTATE_KEY_MODE (Meta+Alt+M), DICTATE_KEY_REPASTE (Meta+Alt+V), DICTATE_KEY_TECH (Meta+Alt+T).
+# Set one to "none" to skip it. Shortcuts you already have are left as they are.
 #
 # Removal: ./uninstall.sh
 set -euo pipefail
@@ -159,7 +160,8 @@ fi
 
 if $SHORTCUTS; then
   step "KDE keyboard shortcuts"
-  existing=$(grep -l -E '^Exec=dictate( |$)' "$APPS"/*.desktop 2>/dev/null | grep -v '/claude-dictation.desktop$' || true)
+  # Hand-made dictate shortcuts (not ours) mean you set this up yourself: leave it all alone.
+  existing=$(grep -l -E '^Exec=dictate( |$)' "$APPS"/*.desktop 2>/dev/null | grep -v '/claude-dictation[^/]*\.desktop$' || true)
   if [[ -n $existing ]]; then
     note "You already have dictate shortcuts; leaving them as they are:"
     for f in $existing; do note "  $(basename "$f"): $(sed -n 's/^Exec=//p' "$f")"; done
@@ -170,6 +172,9 @@ if $SHORTCUTS; then
     # file id | command | key
     while IFS='|' read -r id cmd key; do
       [[ $key == none ]] && continue
+      if [[ -f $APPS/$id ]]; then
+        note "$(sed -n 's/^Exec=//p' "$APPS/$id"): already has a shortcut"; continue
+      fi
       if grep -q "=$key\(,\|$\)" "${XDG_CONFIG_HOME:-$HOME/.config}/kglobalshortcutsrc" 2>/dev/null; then
         note "Skipping $key for '$cmd': already used by another shortcut."; continue
       fi
@@ -190,6 +195,7 @@ claude-dictation-structure.desktop|dictate toggle --mode structure|${DICTATE_KEY
 claude-dictation-cancel.desktop|dictate cancel|${DICTATE_KEY_CANCEL:-Meta+Alt+X}
 claude-dictation-mode.desktop|dictate mode next|${DICTATE_KEY_MODE:-Meta+Alt+M}
 claude-dictation-repaste.desktop|dictate repaste|${DICTATE_KEY_REPASTE:-Meta+Alt+V}
+claude-dictation-tech.desktop|dictate tech toggle|${DICTATE_KEY_TECH:-Meta+Alt+T}
 EOF
     if ((added)); then
       run kbuildsycoca6 --noincremental
