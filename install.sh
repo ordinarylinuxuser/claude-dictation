@@ -129,7 +129,7 @@ elif $DRY; then
   note "would ask for an Anthropic API key"
 elif [[ -t 0 ]]; then
   read -rsp "    Anthropic API key for the cleanup step (Enter to skip): " key; echo
-  if [[ -n $key ]]; then (umask 077; printf '%s\n' "$key" >"$CONFIG/anthropic_key"); note "Saved."; fi
+  if [[ -n $key ]]; then (umask 077; printf '%s\n' "$key" >"$CONFIG/anthropic_key"); chmod 600 "$CONFIG/anthropic_key"; note "Saved."; fi
   unset key
 fi
 [[ -s "$CONFIG/anthropic_key" ]] || $DRY || note "No API key yet: dictations will paste the raw transcript. Add one later with:
@@ -162,19 +162,34 @@ if $HOOKS; then
     note "would add SessionStart and UserPromptSubmit hooks to $SETTINGS (with a backup)"
   else
     mkdir -p "$(dirname "$SETTINGS")"
-    [[ -e "$SETTINGS" ]] && cp "$SETTINGS" "$SETTINGS.bak-dictate"
-    python3 -I - "$SETTINGS" <<'EOF'
-import json, pathlib, sys
-p = pathlib.Path(sys.argv[1])
-s = json.loads(p.read_text()) if p.exists() and p.read_text().strip() else {}
+    [[ -e "$SETTINGS" ]] && cp -p "$SETTINGS" "$SETTINGS.bak-dictate"
+    if python3 -I - "$SETTINGS" <<'EOF'
+import json, os, pathlib, shutil, sys
+p = pathlib.Path(sys.argv[1]).resolve()
+try:
+    s = json.loads(p.read_text()) if p.exists() and p.read_text().strip() else {}
+except ValueError as e:
+    sys.exit(f"    {p} is not valid JSON ({e}), so it was left as it is.")
 entry = {"hooks": [{"type": "command", "command": "$HOME/.local/bin/dictate hook", "timeout": 5}]}
 for ev in ("SessionStart", "UserPromptSubmit"):
     s.setdefault("hooks", {}).setdefault(ev, []).append(entry)
-p.write_text(json.dumps(s, indent=2) + "\n")
+new = p.with_name(p.name + ".dictate-new")  # written whole, then swapped in
+new.write_text(json.dumps(s, indent=2, ensure_ascii=False) + "\n")
+if p.exists():
+    shutil.copymode(p, new)
+os.replace(new, p)
 EOF
-    note "Added. Backup: $SETTINGS.bak-dictate"
+    then note "Added. Backup: $SETTINGS.bak-dictate"
+    else note "Project tracking was not added. Fix the file, then run this again."; fi
   fi
 fi
+
+# key_taken KEY: a line is "action=key,default key,name", and an action can have several keys with \t between them
+key_taken() {
+  KEY="$1" awk -F= '{ split(substr($0, length($1) + 2), field, ","); n = split(field[1], keys, /\\t/)
+    for (i = 1; i <= n; i++) if (keys[i] == ENVIRON["KEY"]) found = 1 } END { exit !found }' \
+    "${XDG_CONFIG_HOME:-$HOME/.config}/kglobalshortcutsrc" 2>/dev/null
+}
 
 if $SHORTCUTS; then
   step "KDE keyboard shortcuts"
@@ -193,7 +208,7 @@ if $SHORTCUTS; then
       if [[ -f $APPS/$id ]]; then
         note "$(sed -n 's/^Exec=//p' "$APPS/$id"): already has a shortcut"; continue
       fi
-      if grep -q "=$key\(,\|$\)" "${XDG_CONFIG_HOME:-$HOME/.config}/kglobalshortcutsrc" 2>/dev/null; then
+      if key_taken "$key"; then
         note "Skipping $key for '$cmd': already used by another shortcut."; continue
       fi
       write_file "$APPS/$id" 644 <<EOF
