@@ -1,0 +1,49 @@
+{
+  "enabledPlugins": {
+    "wf@freeorbit-workflow": true
+  },
+  "extraKnownMarketplaces": {
+    "freeorbit-workflow": {
+      "source": {
+        "source": "github",
+        "repo": "freeorbit/freeorbit-workflow",
+        "ref": "v2.35.1"
+      }
+    }
+  },
+  "permissions": {
+    "deny": [
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(**/.envrc)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Read(**/*.p12)",
+      "Read(**/*.pfx)",
+      "Read(**/*.jks)",
+      "Read(**/*.keystore)",
+      "Read(**/id_rsa*)",
+      "Read(**/id_ed25519*)",
+      "Read(**/id_ecdsa*)",
+      "Read(**/.npmrc)",
+      "Read(**/.netrc)",
+      "Read(**/.git-credentials)",
+      "Read(**/.pgpass)",
+      "Read(**/.pypirc)",
+      "Read(**/.vault-token)",
+      "Read(**/credentials.json)",
+      "Read(**/*.tfstate)",
+      "Read(**/*.tfstate.*)",
+      "Read(**/*.tfplan)",
+      "Skill(wf:app-testing)",
+      "Skill(wf:disk-check)",
+      "Skill(wf:web-app-testing)",
+      "Skill(wf:board-feedback)",
+      "Skill(wf:design-frames)",
+      "Skill(wf:e2e-test)",
+      "Skill(wf:release)",
+      "Skill(wf:screen-review)",
+      "Skill(wf:design-test-data)"
+    ]
+  }
+}

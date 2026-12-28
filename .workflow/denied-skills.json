@@ -1,0 +1,14 @@
+{
+  "about": "The skill deny rules wf ai:sync added for features that are off: rules in .claude/settings.json, opencode by skill id in opencode.json; it takes out only these.",
+  "rules": [
+    "Skill(wf:app-testing)",
+    "Skill(wf:board-feedback)",
+    "Skill(wf:design-frames)",
+    "Skill(wf:design-test-data)",
+    "Skill(wf:disk-check)",
+    "Skill(wf:e2e-test)",
+    "Skill(wf:release)",
+    "Skill(wf:screen-review)",
+    "Skill(wf:web-app-testing)"
+  ]
+}

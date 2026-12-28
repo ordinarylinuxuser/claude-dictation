@@ -1,0 +1,15 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "ask-pages",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "node_modules/freeorbit-workflow/bin/wf.mjs",
+        "view",
+        "serve"
+      ],
+      "port": 8765
+    }
+  ]
+}

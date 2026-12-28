@@ -1,0 +1,15 @@
+{
+  "name": "claude-dictation",
+  "private": true,
+  "scripts": {
+    "prepare": "wf hooks install",
+    "check": "wf check",
+    "check:tools": "wf tools",
+    "doc:check": "wf doc:check",
+    "doc:facts": "wf doc:facts",
+    "doc:find": "wf doc:find"
+  },
+  "devDependencies": {
+    "freeorbit-workflow": "git+https://github.com/freeorbit/freeorbit-workflow.git#v2.35.1"
+  }
+}

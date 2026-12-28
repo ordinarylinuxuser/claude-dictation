@@ -1,0 +1,101 @@
+{
+  "$schema": "./config.schema.json",
+  "project": "claude-dictation",
+  "team": "solo",
+  "people": [
+    {
+      "name": "ordinarylinuxuser",
+      "handle": "ordinarylinuxuser",
+      "email": "147805304+ordinarylinuxuser@users.noreply.github.com",
+      "roles": [
+        "owner",
+        "designer",
+        "developer",
+        "reviewer"
+      ]
+    }
+  ],
+  "scopes": [
+    "dictation",
+    "installer",
+    "docs",
+    "workflow"
+  ],
+  "areas": [
+    {
+      "id": "dictation",
+      "prefix": "DIC",
+      "docs": "docs/dictation"
+    }
+  ],
+  "review": {
+    "threatModel": "docs/dictation/threat-model.md",
+    "hotPaths": "docs/dictation/hot-paths.md",
+    "languages": {
+      "python": [
+        "**/*.py"
+      ],
+      "shell": [
+        "**/*.sh"
+      ]
+    },
+    "scans": {
+      "every": [
+        {
+          "name": "gitleaks",
+          "run": "gitleaks dir . --redact --no-banner --report-format json --report-path $SCAN/gitleaks.json"
+        },
+        {
+          "name": "shellcheck",
+          "run": "git ls-files -z --cached --others --exclude-standard \"*.sh\" | xargs -0 shellcheck -x -f gcc > $SCAN/shellcheck.txt"
+        }
+      ],
+      "deps": [
+        {
+          "name": "osv",
+          "run": "osv-scanner scan source --lockfile pnpm-lock.yaml --format json --output $SCAN/osv.json"
+        }
+      ]
+    }
+  },
+  "stories": {
+    "files": [
+      "docs/dictation/user-stories.md"
+    ]
+  },
+  "tracks": {
+    "check": "npx --no wf check",
+    "fullCheck": "npx --no wf check --all"
+  },
+  "check": {
+    "steps": [
+      {
+        "name": "docs",
+        "command": "npx --no wf doc:check"
+      },
+      {
+        "name": "tests",
+        "command": "python3 -m unittest discover -s tests"
+      },
+      {
+        "name": "shellcheck",
+        "command": "git ls-files -z --cached --others --exclude-standard \"*.sh\" | xargs -0 shellcheck -x"
+      }
+    ]
+  },
+  "features": {
+    "testdata": "off",
+    "design": "off",
+    "app": "off",
+    "e2e": "off",
+    "release": "off"
+  },
+  "ai": {
+    "tools": [
+      "claude"
+    ]
+  },
+  "github": {
+    "public": true
+  }
+}

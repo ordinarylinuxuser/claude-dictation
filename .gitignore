@@ -5,3 +5,10 @@ venv/
 *.wav
 clip/wl-copy-multi
 clip/ext-data-control-v1*
+
+# The workflow kit's working folders.
+node_modules/
+.cache/
+
+# The review ledger: it lists open weaknesses, and this repo is public.
+/docs/log/review/
