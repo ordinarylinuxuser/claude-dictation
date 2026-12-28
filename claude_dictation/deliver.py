@@ -15,12 +15,16 @@ from .notify import Notifier
 KEYCODES = {"ctrl": 29, "shift": 42, "v": 47, "insert": 110}
 
 
+# Characters that show nothing, beyond the categories Cc and Cf. The two selectors that emoji need are not here.
+_UNSEEN = re.compile("[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u3164\ufe00-\ufe0d\uffa0\U000e0000-\U000e0fff]")
+
+
 def plain_text(text: str) -> str:
     """The text without what a terminal would act on, or you could not see.
 
     An escape could end a terminal's paste early and run what follows. Invisible characters could tell Claude
     something you did not read. Only the two joiners that scripts and emoji need are kept."""
-    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    text = _UNSEEN.sub("", text.replace("\r\n", "\n").replace("\r", "\n"))
     return "".join(c for c in text if c in "\n\t\u200c\u200d" or unicodedata.category(c) not in ("Cc", "Cf"))
 
 
@@ -57,7 +61,9 @@ def _type(text: str) -> bool:
     if shutil.which("kwin-type"):
         return _run(["kwin-type"], limit, input=one_line.encode())
     if shutil.which("ydotool"):
-        return _run(["ydotool", "type", "--key-delay", "3", "--", one_line], limit)
+        # On its input, so nobody sees it in the process list. As an argument, a written \\n would become Enter.
+        return _run(["ydotool", "type", "--key-delay", "3", "--escape=0", "--file=-"], limit,
+                    input=one_line.encode())
     return False
 
 

@@ -76,7 +76,8 @@ command -v kdotool >/dev/null || note "Optional: 'yay -S kdotool' picks Ctrl+V o
 
 step "Python environment ($VENV)"
 [[ -x "$VENV/bin/python" ]] || run python3 -m venv "$VENV"
-run "$VENV/bin/pip" install --quiet --disable-pip-version-check --require-hashes -r "$REPO/requirements.lock"
+run "$VENV/bin/pip" install --quiet --disable-pip-version-check --require-hashes --only-binary=:all: \
+  -r "$REPO/requirements.lock"
 
 step "Building the rich-paste clipboard helper"
 run make --no-print-directory -C "$REPO/clip"
@@ -104,7 +105,7 @@ if [[ ! -e "$CONFIG/env" ]]; then
 # How long it thinks: low, medium, high, xhigh, max, or off (fastest, may drop details).
 #DICTATE_STRUCTURE_EFFORT=high
 
-# The paste key: auto, ctrl+v, or ctrl+shift+v. The second is what auto uses without kdotool.
+# The paste key: auto, ctrl+v, ctrl+shift+v, or shift+insert. The second is what auto uses without kdotool.
 #DICTATE_PASTE_KEYS=auto
 #DICTATE_PASTE_KEYS_FALLBACK=ctrl+shift+v
 
@@ -196,6 +197,7 @@ key_taken() {
 if $SHORTCUTS; then
   step "KDE keyboard shortcuts"
   # Hand-made dictate shortcuts (not ours) mean you set this up yourself: leave it all alone.
+  # || true: grep fails when it finds none
   existing=$(grep -l -E '^Exec=dictate( |$)' "$APPS"/*.desktop 2>/dev/null | grep -v '/claude-dictation[^/]*\.desktop$' || true)
   if [[ -n $existing ]]; then
     note "You already have dictate shortcuts; leaving them as they are:"
@@ -240,6 +242,6 @@ EOF
 fi
 
 step "Checking the installation"
-if $DRY; then note "would run: dictate doctor"; else sleep 3; "$REPO/dictate.py" doctor || true; fi
+if $DRY; then note "would run: dictate doctor"; else sleep 3; "$REPO/dictate.py" doctor || true; fi  # what it finds is for you to read
 echo
 echo "Done. Press your dictation shortcut, speak, and press it again."

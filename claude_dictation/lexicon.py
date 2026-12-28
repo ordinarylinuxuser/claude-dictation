@@ -12,10 +12,11 @@ import re
 import subprocess
 import time
 from pathlib import Path
+from typing import TypedDict
 
 from .claude import answer_text, api_key, ask, new_client, reasoning
 from .config import LEXICON_FILES, SCAN_EFFORT, SCAN_MODEL, SCAN_PROMPT_FILE, log
-from .project import NEVER_READ, read_head, without_comments, write_in
+from .project import LONGEST_LEXICON, NEVER_READ, glossary_file, inside, read_head, without_comments, write_in
 
 SKIP_DIRS = {".git", "node_modules", "vendor", "third_party", "dist", "build", "out", "target", ".venv", "venv",
              "env", "__pycache__", ".mypy_cache", ".pytest_cache", ".tox", ".next", ".nuxt", "coverage",
@@ -28,8 +29,14 @@ MANIFESTS = ("package.json", "pyproject.toml", "setup.cfg", "requirements.txt", 
              "meson.build", "mix.exs", "pubspec.yaml", "Package.swift", "deno.json", "turbo.json", "nx.json")
 # A manifest may hold a password itself. Whatever follows a name that sounds like one is left out, in any of the
 # forms manifests use (key: value, KEY=value, ENV KEY value, <key>value), and so is a login inside an address.
-_SECRET_NAME = r"(?:pass|pwd|secret|token|api[-_.]?key|private[-_.]?key|credential|auth)"
+_SECRET_NAME = (r"(?:pass|pwd|secret|token|api[-_.]?key|private[-_.]?key|credential|auth"
+                r"|[-_.]keys?(?![a-z])|(?-i:[a-z]Keys?)(?![a-z]))")
 _SECRET_VALUE = re.compile(rf"""(?im)^(.*?{_SECRET_NAME}[\w.\-]*["']?(?:\s*[:=>]\s*|\s+))\S.*$""")
+_SECRET_BELOW = re.compile(rf"""(?i){_SECRET_NAME}[\w.\-]*["']?\s*[:=>]\s*(?:[|>][-+\d]*)?\s*$""")
+# What the keys of well-known services look like, whatever they are called.
+_KEY_SHAPE = re.compile(r"\b(?:(?:sk|pk|rk)[-_][\w-]{16,}|A[KS]IA[A-Z0-9]{12,}|gh[pousr]_\w{20,}|github_pat_\w{20,}"
+                        r"|glpat-[\w-]{16,}|xox[a-z]-[\w-]{10,}|AIza[\w-]{30,}|npm_\w{30,})"
+                        r"|-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*-----|\Z)", re.S)
 _LOGIN = re.compile(r"(\w+://)[^/\s\"'<>]+@")
 
 _PY = re.compile(r"^(?:async\s+)?def\s+(\w+)|^class\s+(\w+)", re.M)
@@ -72,7 +79,15 @@ def list_files(root: Path, limit: int = 4000) -> list[str]:
 
 def without_secrets(manifest: str) -> str:
     """A manifest without the values of its passwords, keys and logins."""
-    return _SECRET_VALUE.sub(r"\1[left out]", _LOGIN.sub(r"\1[left out]@", manifest))
+    lines: list[str] = []
+    below: int | None = None  # how far the name is set in, while its value goes on in the lines below it
+    for line in _LOGIN.sub(r"\1[left out]@", _KEY_SHAPE.sub("[left out]", manifest)).split("\n"):
+        indent = len(line) - len(line.lstrip())
+        if below is not None and (not line.strip() or indent > below):
+            continue
+        below = indent if _SECRET_BELOW.search(line) else None
+        lines.append(line)
+    return _SECRET_VALUE.sub(r"\1[left out]", "\n".join(lines))
 
 
 def leading_comment(text: str) -> str:
@@ -134,9 +149,7 @@ def digest(root: Path, existing: str | None = None) -> str:
             parts.append(f'<document path="{rel}">\n{text}\n</document>')
     for rel in [f for f in files if Path(f).name in MANIFESTS and f.count("/") <= 1][:12]:
         parts.append(f'<manifest path="{rel}">\n{without_secrets(read_head(root, rel, 4000))}\n</manifest>')
-    glossary = root / ".claude" / "dictation.md"
-    if glossary.is_file():
-        names = without_comments(read_head(root, ".claude/dictation.md", 6000))
+    if names := glossary_file(root)[1]:
         parts.append(f"<dictation_glossary>\n{names}\n</dictation_glossary>")
     used = sum(len(p) for p in parts)
     parts.append(f"<source_outline>\n{outline(root, files, max(20000, 160000 - used))}\n</source_outline>")
@@ -147,7 +160,17 @@ def digest(root: Path, existing: str | None = None) -> str:
     return "\n\n".join(parts)
 
 
-def draft(root: Path, existing: str | None = None) -> tuple[str, dict]:
+class ScanStats(TypedDict):
+    """What a scan took."""
+    model: str
+    seconds: float
+    digest_chars: int
+    input_tokens: int
+    output_tokens: int
+    cut_off: bool
+
+
+def draft(root: Path, existing: str | None = None) -> tuple[str, ScanStats]:
     """Returns (lexicon Markdown, stats)."""
     text = digest(root, existing)
     thinking, output_config = reasoning(SCAN_MODEL, SCAN_EFFORT)
@@ -158,9 +181,10 @@ def draft(root: Path, existing: str | None = None) -> tuple[str, dict]:
     if resp.stop_reason == "refusal":
         raise RuntimeError("the model declined to draft a lexicon for this project")
     out = re.sub(r"^```(?:markdown|md)?\n|\n```$", "", answer_text(resp)).strip()
-    stats = {"model": resp.model, "seconds": round(time.monotonic() - t0, 1), "digest_chars": len(text),
-             "input_tokens": resp.usage.input_tokens, "output_tokens": resp.usage.output_tokens,
-             "cut_off": resp.stop_reason == "max_tokens"}
+    stats: ScanStats = {
+        "model": resp.model, "seconds": round(time.monotonic() - t0, 1), "digest_chars": len(text),
+        "input_tokens": resp.usage.input_tokens, "output_tokens": resp.usage.output_tokens,
+        "cut_off": resp.stop_reason == "max_tokens"}
     log(f"lexicon draft: {stats}")
     return out, stats
 
@@ -170,18 +194,19 @@ HEADER = ("<!-- Technical lexicon, drafted by `dictate lexicon scan` on {date} (
           "anything wrong, add phrases you actually say. `Backticked` names also help Whisper. -->\n\n")
 
 
-def scan(root: Path, replace: bool = False) -> tuple[Path, dict]:
+def scan(root: Path, replace: bool = False) -> tuple[Path, ScanStats]:
     """Drafts the lexicon. Writes it in place if there's none yet (or replace), else next to it as a draft."""
     rel = LEXICON_FILES[0]
-    existing = read_head(root, rel, 200_000) or None
-    if not existing and (root / rel).is_file():
-        raise RuntimeError(f"{root / rel} can't be read as a lexicon, so nothing was written")
+    existing = read_head(root, rel, LONGEST_LEXICON) or None
+    if not existing and (root / rel).is_file() and (root / rel).stat().st_size:
+        raise RuntimeError(f"{root / rel} can't be read as a lexicon. Fix or delete it, then scan again")
     if existing and "drafted by `dictate lexicon scan`" not in existing and len(without_comments(existing)) < 40:
         existing = None  # an empty template
     body, stats = draft(root, without_comments(existing) if existing else None)
     content = HEADER.format(date=time.strftime("%Y-%m-%d"), model=stats["model"]) + body + "\n"
-    if existing and replace:
-        write_in(root, f"{rel}.bak", existing)
+    mine = inside(root, rel)
+    if existing and replace and mine:
+        write_in(root, f"{rel}.bak", mine.read_bytes())  # all of it, also what was too long to send
     elif existing:
         rel = rel.replace(".md", ".draft.md")
     return write_in(root, rel, content), stats

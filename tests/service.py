@@ -59,7 +59,7 @@ class Service:
         self.window.write_text(FRONT)
         window = shlex.quote(str(self.window))
         scripts = {
-            "pw_record": f'cat {shlex.quote(str(wav))} >"${{@: -1}}"; trap "exit 0" INT; while :; do sleep 0.02; done',
+            "pw_record": f'trap "exit 0" INT; cat {shlex.quote(str(wav))} >"${{@: -1}}"; while :; do sleep 0.02; done',
             "notify_send": "echo 7", "wl_copy": f'cat >"{wav}.clipboard"', "wl_paste": f'cat "{wav}.clipboard"',
             "ydotool": "", "kdialog": "exit 1",
             "kdotool": f'case "$1" in getactivewindow) cat {window};; getwindowclassname) echo konsole;; '

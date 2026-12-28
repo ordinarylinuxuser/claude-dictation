@@ -10,7 +10,7 @@ Where dictation spends its time, how large its data gets, and what each path may
 | Speech to text, for 11 seconds of speech | 1.5 seconds | The history's `stt_s`: 0.9 seconds when it was chosen |
 | Tidying in clean mode, or with technical wording | 2 seconds | The history's `cleanup_s`: about 1.3 seconds when it was chosen |
 | Tidying in structure mode | 4 seconds | The history's `cleanup_s`: about 2.5 seconds when it was chosen |
-| Waiting for a Claude that does not answer | 20 seconds in clean mode, 60 in structure mode | The time limits in `cleanup.py`, with the one retry |
+| Waiting for a Claude that does not answer | 20 seconds in clean mode, with technical wording or without, and 60 in structure mode | The time limits in `cleanup.py`, with the one retry |
 | From the text to the window | 0.5 seconds | Not measured yet |
 | Claude Code's hook | 0.2 seconds | `time dictate hook`: 0.04 seconds on 2026-12-28 |
 

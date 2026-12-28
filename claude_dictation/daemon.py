@@ -42,7 +42,7 @@ from .config import (
     tech_enabled,
 )
 from .deliver import deliver
-from .ipc import Status
+from .ipc import Request, Status
 from .notify import Notifier, describe
 from .project import lexicon_files, project_context, resolve_project
 from .transcribe import Transcriber
@@ -216,8 +216,7 @@ class Daemon:
                 if job.usable:
                     self._process(job)
             except Exception as e:  # keep the service alive whatever happens
-                log("error: " + "".join(traceback.format_exception(e)))
-                job.notify("error", f"{str(e).rstrip('.')}. To find out more: dictate doctor")
+                self._failed(job, e)
             finally:
                 self._discard(job)
                 with self.lock:
@@ -259,8 +258,12 @@ class Daemon:
             row["error"] = str(e)
         kept = history.append(row)
         if failure:
-            where = "What you said is in the history" if kept else f"What you said: {raw}"
-            raise RuntimeError(f"{str(failure).rstrip('.')}. {where}") from failure
+            self._failed(job, failure, "What you said is in the history. " if kept else f"What you said: {raw}. ")
+
+    def _failed(self, job: Job, e: Exception, words: str = "") -> None:
+        """Logs a failure and tells the user. words: for the user only, as the journal keeps what it gets."""
+        log("error: " + "".join(traceback.format_exception(e)))
+        job.notify("error", f"{str(e).rstrip('.')}. {words}To find out more: dictate doctor")
 
     def _tidy(self, job: Job, row: history.Row, context: str, line: str) -> None:
         """Has Claude turn the words into the prompt, and notes the result in the row."""
@@ -340,7 +343,7 @@ class Daemon:
             answer["settings"] = in_use()
         return answer
 
-    def handle(self, req: dict) -> str:
+    def handle(self, req: Request) -> str:
         """Answers one request from a command or the tray."""
         cmd = req.get("cmd")
         if cmd in ("toggle", "start"):

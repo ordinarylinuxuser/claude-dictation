@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import socket
 import sys
-from typing import NotRequired, TypedDict
+from typing import NotRequired, Required, TypedDict
 
 from .config import APP, SOCK, Defaults
 from .notify import Notifier
@@ -12,6 +12,18 @@ from .notify import Notifier
 
 class Slow(Exception):
     """The service runs, and has not answered in time. What was asked may still happen."""
+
+
+class Request(TypedDict, total=False):
+    """What a command or the tray asks. Only cmd is always there."""
+    cmd: Required[str]
+    mode: str | None
+    project: str | None
+    preview: bool | None
+    tech: bool | None
+    settings: bool  # status: also those the service runs with
+    state: str      # notice: which one, and what it says
+    body: str
 
 
 class Status(TypedDict):
@@ -32,7 +44,7 @@ class Status(TypedDict):
     settings: NotRequired[dict[str, str]]  # only when asked for
 
 
-def request(req: dict, timeout: float = 10) -> str | None:
+def request(req: Request, timeout: float = 10) -> str | None:
     """The reply, or None if the service isn't running."""
     try:
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
@@ -64,7 +76,7 @@ def notice(state: str, body: str) -> None:
     Notifier()(state, body)
 
 
-def send(req: dict) -> int:
+def send(req: Request) -> int:
     """For CLI commands: prints the reply. Returns 1 when it failed, and shows why, as a shortcut prints nowhere."""
     try:
         reply = request(req)

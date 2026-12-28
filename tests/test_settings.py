@@ -42,6 +42,15 @@ class SettingsFile(unittest.TestCase):
             with self.subTest(why):
                 self.assertEqual(fresh(f"print({code})", line + "\n"), want)
 
+    def test_where_the_key_may_go(self):  # DIC-22.2
+        default = "https://api.anthropic.com"
+        for value, used in (("https://proxy.example/v1", None), ("http://localhost:8080", None),
+                            ("http://127.0.0.1:1/x", None), ("http://example.com", default), ("example.com", default),
+                            ("http://localhost@example.com", default), ("http://localhost.example.com", default)):
+            with self.subTest(value):
+                got = fresh("print(config.API_URL, len(config.SETTING_PROBLEMS))", f"DICTATE_API_URL={value}\n")
+                self.assertEqual(got, f"{used or value} {int(used is not None)}")
+
     def test_a_variable_for_one_command_wins(self):
         self.assertEqual(fresh("print(config.NOTIFY_LEVEL)", "DICTATE_NOTIFY=errors\n", DICTATE_NOTIFY="none"), "none")
 
