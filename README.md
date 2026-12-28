@@ -177,7 +177,7 @@ Optional extras:
 |---|---|---|
 | Meta+Alt+Space | `dictate toggle` | Starts and stops a dictation in the default mode |
 | Meta+Alt+S | `dictate toggle --mode structure` | Starts and stops a dictation in structure mode |
-| Meta+Alt+X | `dictate cancel` | Throws away the current recording |
+| Meta+Alt+X | `dictate cancel` | Throws away the current recording, or stops the newest dictation that is not pasted yet |
 | Meta+Alt+M | `dictate mode next` | Cycles the default mode: clean, structure, raw |
 | Meta+Alt+V | `dictate repaste` | Pastes the last dictation again into the focused window |
 | Meta+Alt+T | `dictate tech toggle` | Switches technical wording on or off |
@@ -293,7 +293,7 @@ uv run --frozen --only-group check mypy
 ## Suggestions and next steps
 
 1. **Start with `/voice` to check the plumbing.** Once the VM hears the EasyEffects mic, Claude Code's built-in `/voice` works with no setup. Keep it for short replies ("yes, go ahead") and use this pipeline for real prompts.
-2. **Grow the glossary from history.** Every dictation is logged to `~/.local/state/dictate/history.jsonl` with the raw, cleaned and final text plus timings (`DICTATE_HISTORY=0` to disable). Edits you made in the preview show where Whisper or Haiku went wrong. Add those terms to `.claude/dictation.md`.
+2. **Grow the glossary from history.** Every dictation is logged to `~/.local/state/dictate/history.jsonl` with the raw, cleaned and final text plus timings for 90 days (`DICTATE_HISTORY_DAYS` to change that, 0 for ever, and `DICTATE_HISTORY=0` to keep none). Edits you made in the preview show where Whisper or Haiku went wrong. Add those terms to `.claude/dictation.md`.
 3. **Use the history as an eval set.** Before changing the system prompt, replay 20–30 logged transcripts and compare the outputs, so a prompt change doesn't quietly start dropping details.
 4. **Audio cues.** A short sound on start and stop, so you don't have to watch notifications.
 5. **True hold-to-talk.** Needs reading `/dev/input` (input group, which lets any of your processes read keystrokes), a foot pedal, or a mouse button mapped to start/stop. Toggle plus auto-stop is safer.

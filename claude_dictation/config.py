@@ -150,6 +150,7 @@ CONFIRM = switch("CONFIRM", True)                      # preview default if `dic
 # Feedback and records
 NOTIFY_LEVEL = choice("NOTIFY", "all", "results", "errors", "none")
 HISTORY = switch("HISTORY", True)
+HISTORY_DAYS = number("HISTORY_DAYS", 90)               # older dictations are deleted; 0 = never
 KEEP_AUDIO = switch("KEEP_AUDIO", False)
 PROJECT_MAX_AGE_H = number("PROJECT_MAX_AGE_HOURS", 24)
 
@@ -245,6 +246,7 @@ def default_mode() -> str:
 
 
 def set_mode(value: str) -> str:
+    """Takes a mode, or "next" for the one after the default, and returns it."""
     m = MODES[(MODES.index(default_mode()) + 1) % len(MODES)] if value == "next" else value
     _write("mode", m)
     return m

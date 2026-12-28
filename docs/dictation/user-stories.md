@@ -33,15 +33,17 @@ Acceptance:
 - Steady background noise does not count as speech.
 - I can switch this off and on, and the choice is still there after a restart.
 
-### DIC-03. Cancel a recording
+### DIC-03. Cancel a dictation
 
-As a developer, I want to throw a recording away, so that a wrong start costs nothing.
+As a developer, I want to throw a dictation away until it is pasted, so that a wrong start or a slip of the tongue costs nothing.
 
 Acceptance:
 
 - Cancel ends the recording, deletes its audio, and pastes nothing. Risk: high (privacy)
-- Nothing from it goes to Anthropic or into the history. Risk: high (privacy)
-- Cancel with nothing recording changes nothing.
+- Nothing from a recording I cancel goes to Anthropic or into the history. Risk: high (privacy)
+- Cancel with nothing recording, and nothing being worked on, changes nothing.
+- With nothing recording, cancel stops the newest dictation that is not being pasted yet, and closes its preview. Nothing more of it goes to Anthropic, and the others go on. Risk: high (privacy)
+- What was said in it is in the history as not used, unless the history is off.
 
 ### DIC-04. Keep talking while the last one is worked on
 
@@ -245,6 +247,7 @@ Acceptance:
 - Each finished dictation is kept with its time, project, mode, the words heard, the tidied text, and what I accepted.
 - The history stays on this computer, and only my user can read it. Risk: high (privacy)
 - I can switch it off, and then nothing is written. Risk: high (privacy)
+- A dictation is deleted from it after 90 days, or the number of days I set, and never when I set 0. Risk: high (privacy)
 
 ## Setting it up
 

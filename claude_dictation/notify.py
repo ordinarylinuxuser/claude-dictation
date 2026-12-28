@@ -45,14 +45,18 @@ class Notifier:
     def __init__(self) -> None:
         self.nid: str | None = None
         self.lock = threading.Lock()
+        self.over = False
 
-    def __call__(self, state: str, body: str = "") -> None:
+    def __call__(self, state: str, body: str = "", last: bool = False) -> None:
+        """Shows a notice in place of the one before. last: only an error is shown after it."""
         title, icon, kind = NOTICES[state]
-        if kind not in _LEVEL_SHOWS.get(NOTIFY_LEVEL, _LEVEL_SHOWS["all"]) or not shutil.which("notify-send"):
-            return
+        shown = kind in _LEVEL_SHOWS.get(NOTIFY_LEVEL, _LEVEL_SHOWS["all"]) and shutil.which("notify-send")
         urgency, timeout, transient = _KIND[kind]
         body = html.escape(body if len(body) <= 240 else body[:239] + "…", quote=False)  # KDE reads it as markup
         with self.lock:
+            over, self.over = self.over, self.over or last
+            if (over and kind != "error") or not shown:
+                return
             cmd = ["notify-send", "-a", "Claude Dictation", "-i", icon, "-u", urgency, "-t", str(timeout), "-p",
                    "-h", f"string:desktop-entry:{DESKTOP_ID}"]
             if transient:

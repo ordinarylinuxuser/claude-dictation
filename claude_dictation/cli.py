@@ -1,7 +1,8 @@
 """The `dictate` command.
 
   dictate toggle [-m M] [--no-preview] [--tech]  start/stop a dictation (bind to a hotkey)
-  dictate start | stop | cancel | status
+  dictate start | stop | status
+  dictate cancel                             throw the recording away, or stop the one being worked on
   dictate repaste                            paste the last dictation again into the focused window
   dictate mode [clean|structure|raw|next]    default mode for toggle without --mode
   dictate preview [on|off|toggle]            review each dictation before it's pasted

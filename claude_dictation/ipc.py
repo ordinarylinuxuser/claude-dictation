@@ -39,6 +39,7 @@ class Status(TypedDict):
     project: str
     lexicon: bool
     can_scan: bool
+    can_cancel: bool
     seconds: int
     whisper: str
     settings: NotRequired[dict[str, str]]  # only when asked for

@@ -27,6 +27,7 @@ class Listening:
 
     def __exit__(self, *_) -> None:
         self.service.__exit__()
+        config.SOCK.unlink()  # its thread lives on, and must not answer for the next test
 
 
 def leave_early(request: bytes = b'{"cmd": "status"}') -> None:
@@ -65,6 +66,11 @@ class Requests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("slow to answer", text)
         self.assertNotIn("isn't running", text)
+
+    def test_the_service_clears_the_history_when_it_starts(self):  # DIC-20.4
+        cleared = threading.Event()
+        with mock.patch.object(daemon.history, "forget_old", cleared.set), Listening():
+            self.assertTrue(cleared.wait(5))
 
     def test_a_wav_that_is_not_there(self):
         for args in (["file"], ["file", "no-such.wav"]):

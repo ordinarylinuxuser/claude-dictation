@@ -38,6 +38,7 @@ sequenceDiagram
 
 - **One recording, one worker.** Recordings are queued, and one thread works them off in order. So a slow or failed one never mixes with the next.
 - **Nothing slow holds up the rest.** Each request has its own thread, and the service's lock is never held while another program runs. Every program it runs has a time limit, but for the preview.
+- **Cancel** is a mark on a dictation, set and read under the lock. The worker looks at it before each step. Once the text is handed over to be pasted, it can no longer be set. Whisper is left to finish, so the words are kept.
 - **What was chosen holds.** The mode, the project, and the switches are fixed when a dictation starts.
 - **The window** is noted when the recording stops, not when the text is ready.
 - **From text on, nothing is lost.** Once there are words, the history gets its row whatever fails after that.

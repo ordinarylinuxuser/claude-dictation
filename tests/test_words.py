@@ -341,10 +341,15 @@ class Scan(Folder):
                      "password 'HIDDEN'", "--extra-index-url https://user:HIDDEN@host/", "POSTGRES_PASS=HIDDEN",
                      "api-key: HIDDEN", '"npmToken": "HIDDEN"', "  - API_KEY=HIDDEN", "PRIVATE_KEY = HIDDEN",
                      "STRIPE_KEY=HIDDEN", "ANTHROPIC_KEY: HIDDEN", "AWS_ACCESS_KEY_ID=HIDDEN", "stripeKey: HIDDEN",
-                     "password: |\n  HIDDEN\n\n  HIDDEN", "db_password:\n  HIDDEN", "x: sk-HIDDEN0123456789abcdef",
+                     "password: |\n  HIDDEN\n\n  HIDDEN", "db_password:\n  HIDDEN",
+                     'token = """\nHIDDEN\n"""', "tokens = [\n 'HIDDEN',\n ['HIDDEN'],\n 'HIDDEN'\n]",
+                     '"auth": {\n "x": {"y": "HIDDEN"},\n "z": "HIDDEN"\n}', "token = '''HIDDEN'''",
+                     "x: sk-HIDDEN0123456789abcdef",
                      "x: AKIAHIDDEN0123456789"):
             with self.subTest(line):
-                self.assertNotIn("HIDDEN", lexicon.without_secrets(f"a: 1\n{line}\nb: 2"))
+                clean = lexicon.without_secrets(f"a: 1\n{line}\nb: 2\nc: 3")
+                self.assertNotIn("HIDDEN", clean)
+                self.assertEqual((clean[:5], clean[-5:]), ("a: 1\n", "\nc: 3"))
         for line in ("image: postgres:16", '"react": "^19.0"', "see https://example.com/a", "COPY . /app",
                      '"keywords": ["a"]', "monkey: 1", "keyboard: us", "services:\n  db:\n    image: x"):
             self.assertEqual(lexicon.without_secrets(line), line)

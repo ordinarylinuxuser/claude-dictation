@@ -118,6 +118,9 @@ if [[ ! -e "$CONFIG/env" ]]; then
 # The pause that ends a recording, in seconds. Switch it with: dictate autostop on|off
 #DICTATE_AUTOSTOP_SECONDS=1.5
 
+# How many days a dictation stays in the history. 0: for ever.
+#DICTATE_HISTORY_DAYS=90
+
 # If you changed windows before the paste: restore (go back to paste), warn (clipboard only), or off.
 #DICTATE_FOCUS=restore
 EOF

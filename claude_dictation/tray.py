@@ -55,7 +55,7 @@ def view(st: ipc.Status | None) -> dict:
     now = st["defaults"] if st else defaults()
     return {"headline": headline(st), "icon": f"dictate-{state}-{st['mode'] if st else now['mode']}",
             "toggle": "Stop and paste" if state == "recording" else "Start dictation", "running": st is not None,
-            "can_cancel": state == "recording", "can_scan": bool(st and st["can_scan"]), "defaults": now}
+            "can_cancel": bool(st and st["can_cancel"]), "can_scan": bool(st and st["can_scan"]), "defaults": now}
 
 
 def _background(call: Callable[..., object], *args: object) -> None:
@@ -116,7 +116,7 @@ class Tray:
         add("headline", gtk.MenuItem(label="Starting…")).set_sensitive(False)
         menu.append(gtk.SeparatorMenuItem())
         button("toggle", "Start dictation", _ask, "toggle")
-        button("cancel", "Cancel recording", _ask, "cancel")
+        button("cancel", "Cancel dictation", _ask, "cancel")
         button("repaste", "Paste last dictation again", _ask, "repaste")
         menu.append(gtk.SeparatorMenuItem())
         for mode in MODES:
