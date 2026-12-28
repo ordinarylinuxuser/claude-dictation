@@ -12,10 +12,7 @@ Done 2026-12-28. The owner tried the lines that need the real Claude. DIC-08.4 f
 
 ### CH-05
 
-Built 2026-12-28, #9. The tests use stand-ins for the desktop, so these lines wait for the owner to look at them:
-
-- DIC-15.1: lists, numbering, bold, and code show as such in the Claude desktop app.
-- DIC-18.1: the icon looks right in your panel. A test clicks through its menu.
+Done 2026-12-28. The owner looked at a pasted list in the Claude desktop app, DIC-15.1, and at the tray icon, DIC-18.1.
 
 ### CH-06
 
