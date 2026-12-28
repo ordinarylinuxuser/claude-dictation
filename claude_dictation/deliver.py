@@ -10,13 +10,22 @@ from . import clipboard, windows
 from .config import FOCUS, PASTE_KEYS, PASTE_KEYS_FALLBACK, RESTORE_CLIPBOARD
 from .notify import Notifier
 
-KEYCODES = {"ctrl": 29, "shift": 42, "alt": 56, "super": 125, "meta": 125, "v": 47, "insert": 110, "enter": 28}
+KEYCODES = {"ctrl": 29, "shift": 42, "v": 47, "insert": 110}
+
+
+# Control characters but tab and newline. In a terminal, an escape could end the paste early and run what follows.
+_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+
+
+def plain_text(text: str) -> str:
+    """The text with nothing in it a terminal would act on."""
+    return _CONTROL.sub("", text.replace("\r\n", "\n").replace("\r", "\n"))
 
 
 def ydotool_keys(combo: str) -> bool:
     if not shutil.which("ydotool"):
         return False
-    codes = [KEYCODES[k] for k in combo.lower().split("+")]
+    codes = [KEYCODES[k] for k in combo.split("+")]
     args = [f"{c}:1" for c in codes] + [f"{c}:0" for c in reversed(codes)]
     return subprocess.run(["ydotool", "key", *args], capture_output=True).returncode == 0
 
@@ -46,6 +55,7 @@ def deliver(text: str, how: str, notify: Notifier, target: str | None = None) ->
     you to where you are; FOCUS=warn leaves it on the clipboard instead.
     Returns "pasted", "copied" (you paste it) or "printed".
     """
+    text = plain_text(text)
     if how == "print":
         print(text)
         return "printed"

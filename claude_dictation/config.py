@@ -110,8 +110,8 @@ SCAN_EFFORT = choice("SCAN_EFFORT", "high", *EFFORTS)
 
 # Delivery
 DELIVERY = choice("DELIVERY", "paste", "type", "clipboard", "print")
-PASTE_KEYS = env("PASTE_KEYS", "auto")                 # auto | ctrl+v | ctrl+shift+v
-PASTE_KEYS_FALLBACK = env("PASTE_KEYS_FALLBACK", "ctrl+shift+v")  # auto without kdotool
+PASTE_KEYS = choice("PASTE_KEYS", "auto", "ctrl+v", "ctrl+shift+v", "shift+insert")
+PASTE_KEYS_FALLBACK = choice("PASTE_KEYS_FALLBACK", "ctrl+shift+v", "ctrl+v", "shift+insert")  # auto without kdotool
 RICH_PASTE = env("RICH_PASTE", "1") == "1"             # also offer text/html: real lists and bold in editors
 RESTORE_CLIPBOARD = env("RESTORE_CLIPBOARD", "0") == "1"
 FOCUS = choice("FOCUS", "restore", "warn", "off")      # if you switched windows meanwhile

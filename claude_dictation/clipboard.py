@@ -78,8 +78,7 @@ def set_clipboard(text: str) -> None:
         proc.stdin.write(payload)
         proc.stdin.close()
         for _ in range(20):  # wait until the compositor shows our selection
-            r = subprocess.run(["wl-paste", "--list-types"], capture_output=True, text=True, timeout=2)
-            if "text/html" in r.stdout:
+            if b"text/html" in (_wl_paste("--list-types") or b""):
                 return
             time.sleep(0.05)
         log("wl-copy-multi did not take the clipboard; falling back to wl-copy")
@@ -88,9 +87,17 @@ def set_clipboard(text: str) -> None:
         raise RuntimeError("The clipboard could not be set")
 
 
-def get_clipboard() -> bytes | None:
-    r = subprocess.run(["wl-paste", "-n"], capture_output=True, timeout=2)
+def _wl_paste(option: str) -> bytes | None:
+    """wl-paste waits on the program that owns the clipboard, so it is given 2 seconds."""
+    try:
+        r = subprocess.run(["wl-paste", option], capture_output=True, timeout=2)
+    except (OSError, subprocess.SubprocessError):
+        return None
     return r.stdout if r.returncode == 0 else None
+
+
+def get_clipboard() -> bytes | None:
+    return _wl_paste("-n")
 
 
 def restore_clipboard(data: bytes) -> None:

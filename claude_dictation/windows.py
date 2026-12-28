@@ -38,9 +38,7 @@ def exists(window: str) -> bool:
 
 def activate(window: str) -> bool:
     """Brings the window to the front; True once it really is the active one."""
-    if not shutil.which("kdotool"):
-        return False
-    subprocess.run(["kdotool", "windowactivate", window], capture_output=True, timeout=2)
+    _kdotool("windowactivate", window)
     return active_window() == window
 
 

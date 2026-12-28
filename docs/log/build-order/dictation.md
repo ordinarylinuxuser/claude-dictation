@@ -15,3 +15,10 @@ Built 2026-12-28, #8. No test asks the real Claude, so these lines wait for the 
 - DIC-10.1 to DIC-10.3: plain words become the lexicon's terms, and nothing is added. Try these with `--tech`.
 
 The prompt and the models did not change in this chunk.
+
+### CH-05
+
+Built 2026-12-28, #9. The tests use stand-ins for the desktop, so these lines wait for the owner to look at them:
+
+- DIC-15.1: lists, numbering, bold, and code show as such in the Claude desktop app.
+- DIC-18.2, DIC-18.4, and DIC-18.5: what the tray's menu does, and that hiding the icon leaves dictation working.
