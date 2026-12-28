@@ -6,7 +6,7 @@ The order every area's stories are built in, chunk by chunk. How it is made, and
 
 | Area | Stories | Frames | Architecture | Build |
 | --- | --- | --- | --- | --- |
-| [dictation](build-order/dictation.md) | Not started | Not started | Not started | Not started |
+| [dictation](build-order/dictation.md) | Waiting on the owner: review the 25 stories; flows next | Not started | Not started | Not started |
 
 ## Chunks
 
