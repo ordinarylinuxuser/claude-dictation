@@ -1,29 +1,35 @@
-<!-- wf:template hot-paths: drafted at the end of the first area's Step 3, beside the threat model, then reviewed by the owner. Its link to code-standards.md assumes the file sits one folder below docs/, such as docs/app/; fix it if not. Delete this line once the draft is reviewed. -->
 # Hot paths
 
-Where the product spends its time, how large its data gets, and what each path may cost. A performance review starts here. The rules that follow from it are the `PERF-` rules in [code-standards.md](../workflow/code-standards.md).
+Where dictation spends its time, how large its data gets, and what each path may cost. A performance review starts here. The rules that follow from it are the `PERF-` rules in [performance-standards.md](../workflow/performance-standards.md).
 
 ## Budgets
 
-What the person waits for, and the most it may take on the computer the product is built for. A budget no one measures yet says so in How it is measured.
-
 | What | Budget | How it is measured |
 | --- | --- | --- |
+| From the shortcut to recording | 0.3 seconds | Not measured yet |
+| Speech to text, for 11 seconds of speech | 1.5 seconds | The history's `stt_s`: 0.9 seconds when it was chosen |
+| Tidying in clean mode | 2 seconds | The history's `cleanup_s`: about 1.3 seconds when it was chosen |
+| Tidying in structure mode | 4 seconds | The history's `cleanup_s`: about 2.5 seconds when it was chosen |
+| Claude Code's hook | 0.2 seconds | `time dictate hook` |
 
 ## How large the data gets
 
-Each kind of data that grows with use, how much a typical person has, and the most the product must handle.
-
 | Data | Typical | Largest it must handle |
 | --- | --- | --- |
+| The history | 2 KB a dictation, 50 a day | 100 MB |
+| One recording | 10 seconds, 320 KB | 3 minutes, 6 MB |
+| A project's files, for the lexicon scan | 500 | 4,000, where it stops |
 
 ## Hot paths
 
-Each path that runs often, on a lot of data, or while the person waits. Files are globs in code spans, such as `src/sync/**`; a light review runs the performance pass when its changes touch one. The code reviewer walks every path a change touches.
-
 | Path | Files | Runs | Data it touches | Budget | Rules |
 | --- | --- | --- | --- | --- | --- |
+| Starting and stopping | `claude_dictation/daemon.py`, `claude_dictation/audio.py` | At each shortcut, while the user waits | The recording | 0.3 seconds | PERF-START, PERF-BLOCK |
+| From speech to pasted text | `claude_dictation/transcribe.py`, `claude_dictation/cleanup.py`, `claude_dictation/deliver.py`, `claude_dictation/clipboard.py` | For each dictation, while the user waits | One recording and its context | 4 seconds | PERF-BLOCK |
+| The hook | `claude_dictation/project.py`, `claude_dictation/config.py`, `dictate.py` | With each prompt in Claude Code | One small file | 0.2 seconds | PERF-START |
+| Paste again | `claude_dictation/history.py` | When asked, while the user waits | The history | 0.3 seconds | PERF-BOUND |
+| The tray's look at the service | `claude_dictation/tray.py`, `claude_dictation/ipc.py` | Twice a second | The switches, and one request | No load anyone could notice | PERF-BOUND |
 
 ## Known costs
 
-Each cost accepted for now, with why and what would remove it. A cost listed here is not a finding unless it has grown.
+- **Whisper stays in memory,** about 500 MB, so that a dictation does not wait for it to load.

@@ -4,3 +4,4 @@ Decisions in dictation that are in force, newest on top. Cite one by its ID, and
 
 | ID | Date | Decision | Why | Status |
 | --- | --- | --- | --- | --- |
+| D-DIC-001 | 2026-12-28 | Commands, the tray, and the service all read ~/.config/dictate/env themselves, and a bad value falls back to the default. | Only the services loaded it, so commands showed the wrong settings, and one bad number stopped the service. | active |

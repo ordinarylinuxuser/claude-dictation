@@ -1,0 +1,68 @@
+# Dictation architecture
+
+How dictation is built, for whoever changes it. It records what was there before the workflow, by D-ST-001, and what the chunks change.
+
+## Parts
+
+One Python package, `claude_dictation/`, holds one module per job. Three programs run it.
+
+| Program | Python | Lives | What it does |
+| --- | --- | --- | --- |
+| `dictate serve`, the service | The environment the installer makes | While the desktop runs | Records, transcribes, tidies, pastes |
+| `dictate tray` | The system's, which has GTK | While the desktop runs | Shows the state, and holds the settings |
+| `dictate <command>` | The system's, or the environment's for Claude and Whisper | One command | What shortcuts and Claude Code's hooks run |
+
+- **Between them.** Commands and the tray talk to the service over a socket only the user can open: one JSON request, one reply.
+- **Imports.** A module loads only the standard library when it is imported. Whisper, `anthropic`, `numpy`, and GTK load where they are used, so a hook stays fast.
+
+## One dictation
+
+```mermaid
+sequenceDiagram
+  participant key as Shortcut
+  participant service as Service
+  participant worker as Worker
+  participant claude as Anthropic
+  participant window as Window
+  key->>service: toggle
+  service->>service: starts pw-record, and opens the connection
+  key->>service: toggle, or a pause
+  service->>worker: queues the recording
+  worker->>worker: Whisper turns it into text
+  worker->>claude: text and project context
+  claude-->>worker: the tidied text
+  worker->>window: pastes, after the preview if it is on
+  worker->>worker: writes the history
+```
+
+- **One recording, one worker.** Recordings are queued, and one thread works them off in order. So a slow or failed one never mixes with the next.
+- **The window** is noted when the recording stops, not when the text is ready.
+- **From text on, nothing is lost.** Once there are words, the history gets its row whatever fails after that.
+
+## Settings
+
+Two kinds, each with one owner, `config.py`.
+
+- **`DICTATE_*` settings** are in `~/.config/dictate/env`. `config.py` reads that file for the service, the tray, and every command alike. A variable set for one command wins over the file.
+- **Switches** changed while it runs, such as the mode, are one small file each in the state folder. All three programs read them each time.
+- **A wrong value** falls back to the default, and is named in the log. It never stops the service.
+
+## The words
+
+- **Hearing.** Whisper runs here, with the glossary's names as a hint.
+- **Tidying.** One request to Claude per dictation. The prompt says to rewrite, and never to answer.
+- **Structure mode.** Claude returns JSON of a fixed shape, and our code lays it out. So the layout does not depend on the model.
+- **Falling back.** Anything that stops the request gives the words as heard, with the reason.
+
+## Pasting
+
+- **The clipboard** holds the text as Markdown and as HTML at once, through a small C program, `clip/wl-copy-multi`. Plasma's own `wl-copy` offers only one kind.
+- **The key press** comes from `ydotool`. `kdotool`, when installed, names the window, so the right paste key is used and the right window gets it.
+- **Control characters** are taken out first, so no text can end a terminal's paste early and run as a command.
+- **Without a tool** each step does less rather than fail, and the text ends on the clipboard.
+
+## Tests
+
+The tests run the real package with stand-ins for what is outside: small programs on the `PATH`, and stand-ins for Whisper and Claude. They keep to a folder of their own, so they never touch the user's settings.
+
+`tests/replay.py` asks the real Claude to tidy a few made-up dictations, and checks the results. It costs a few cents, so it is run by hand when a prompt or model changes.
