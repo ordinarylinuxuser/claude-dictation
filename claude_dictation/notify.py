@@ -1,6 +1,7 @@
 """Desktop notifications. Every one comes from the NOTICES table, so titles, icons and lifetimes match."""
 from __future__ import annotations
 
+import html
 import shutil
 import subprocess
 import threading
@@ -49,7 +50,7 @@ class Notifier:
         if kind not in _LEVEL_SHOWS.get(NOTIFY_LEVEL, _LEVEL_SHOWS["all"]) or not shutil.which("notify-send"):
             return
         urgency, timeout, transient = _KIND[kind]
-        body = body if len(body) <= 240 else body[:239] + "…"
+        body = html.escape(body if len(body) <= 240 else body[:239] + "…", quote=False)  # KDE reads it as markup
         with self.lock:
             cmd = ["notify-send", "-a", "Claude Dictation", "-i", icon, "-u", urgency, "-t", str(timeout), "-p",
                    "-h", f"string:desktop-entry:{DESKTOP_ID}"]
@@ -58,7 +59,7 @@ class Notifier:
             if self.nid:
                 cmd += ["-r", self.nid]
             try:
-                out = subprocess.run([*cmd, title, body], capture_output=True, text=True, timeout=3).stdout.strip()
+                out = subprocess.run([*cmd, "--", title, body], capture_output=True, text=True, timeout=3).stdout.strip()
                 self.nid = out or self.nid
             except (OSError, subprocess.SubprocessError):
                 pass
