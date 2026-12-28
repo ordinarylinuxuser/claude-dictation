@@ -11,9 +11,44 @@ from pathlib import Path
 from .config import CONFIG_DIR, LEXICON_FILES, PROJECT_FILE, PROJECT_MAX_AGE_H, REPO_DIR, STATE_DIR, env, private_dir
 
 
-def read_head(path: Path, limit: int) -> str:
-    text = path.read_text(errors="replace")
-    return text if len(text) <= limit else text[:limit] + "\n[... truncated]"
+# Files that may hold a secret, by name. They are never read, also through a link.
+NEVER_READ = re.compile(r"(^|/)(\.env[^/]*|.*\.(pem|key|p12|pfx|crt|sqlite3?|db)|.*(secret|credential|token).*)$", re.I)
+
+
+def inside(root: Path, rel: str) -> Path | None:
+    """The real path of a project's file, or None when a link leads out of the project or to a secret."""
+    root, path = root.resolve(), (root / rel).resolve()
+    if not path.is_relative_to(root) or NEVER_READ.search(str(path.relative_to(root))):
+        return None
+    return path
+
+
+def read_head(root: Path, rel: str, limit: int) -> str:
+    """The start of a file in root. Empty if it is missing, binary, unreadable, or not for reading (see inside)."""
+    try:
+        path = inside(root, rel)
+        if not path or not path.is_file():
+            return ""
+        with path.open("rb") as f:
+            data = f.read(limit + 1)
+    except OSError:  # context is a help: a file that can't be read must not cost a dictation
+        return ""
+    if b"\0" in data[:2048]:
+        return ""
+    return data[:limit].decode("utf-8", errors="replace") + ("\n[... truncated]" if len(data) > limit else "")
+
+
+def write_in(root: Path, rel: str, text: str) -> Path:
+    """Writes a file in root, whole. It replaces a link, and refuses a folder that leads out of root."""
+    target = root / rel
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if not target.parent.resolve().is_relative_to(root.resolve()):
+        raise PermissionError(f"{target.parent} leads out of the project, so nothing was written there")
+    new = target.with_name(f".{target.name}.new")
+    new.unlink(missing_ok=True)
+    with new.open("x") as f:
+        f.write(text)
+    return new.replace(target)
 
 
 def resolve_project(explicit: str | None = None) -> Path | None:
@@ -49,6 +84,14 @@ def record_project_from_hook() -> int:
 
 
 def git_branch(start: Path) -> str | None:
+    """The branch checked out there, or the start of its commit."""
+    try:
+        return _git_branch(start)
+    except (OSError, ValueError):
+        return None
+
+
+def _git_branch(start: Path) -> str | None:
     for d in (start, *start.parents):
         g = d / ".git"
         if g.is_file():  # worktree or submodule: "gitdir: <path>"
@@ -86,6 +129,12 @@ def lexicon_files(project: Path | None) -> list[tuple[str, Path]]:
     return found
 
 
+def _personal(name: str, limit: int) -> str:
+    """Your own file. Unlike a project's, it may be a link to anywhere, such as your dotfiles."""
+    path = (CONFIG_DIR / name).resolve()
+    return read_head(path.parent, path.name, limit)
+
+
 def project_context(project: Path | None, tech: bool = False) -> tuple[str, list[str]]:
     """Returns (context block for the cleanup, vocabulary hints for Whisper).
 
@@ -94,19 +143,18 @@ def project_context(project: Path | None, tech: bool = False) -> tuple[str, list
     terms: list[str] = []
     if project and project.is_dir():
         branch = git_branch(project)
-        parts.append(f"Project: {project.name} ({project})" + (f"\nGit branch: {branch}" if branch else ""))
+        parts.append(f"Project: {project.name}" + (f"\nGit branch: {branch}" if branch else ""))
         terms.append(project.name)
         for rel in (".claude/dictation.md", ".dictation-glossary.md"):
-            f = project / rel
-            if f.is_file():
-                g = read_head(f, 6000)
+            g = read_head(project, rel, 6000)
+            if g:
                 parts.append(f'<glossary source="{rel}">\n{g}\n</glossary>')
                 terms += glossary_terms(g)
                 break
         for rel in ("CLAUDE.md", ".claude/CLAUDE.md"):
-            f = project / rel
-            if f.is_file():
-                parts.append(f"<claude_md>\n{read_head(f, 8000)}\n</claude_md>")
+            text = read_head(project, rel, 8000)
+            if text:
+                parts.append(f"<claude_md>\n{text}\n</claude_md>")
                 break
         try:
             names = sorted(p.name for p in project.iterdir() if not p.name.startswith("."))[:80]
@@ -114,14 +162,15 @@ def project_context(project: Path | None, tech: bool = False) -> tuple[str, list
                 parts.append("Top-level files: " + ", ".join(names))
         except OSError:
             pass
-    personal = CONFIG_DIR / "glossary.md"
-    if personal.is_file():
-        g = read_head(personal, 4000)
+    g = _personal("glossary.md", 4000)
+    if g:
         parts.append(f'<glossary source="personal">\n{g}\n</glossary>')
         terms += glossary_terms(g)
     if tech:
         for label, f in lexicon_files(project):
-            lx = read_head(f, 12000)
+            lx = read_head(project, label, 12000) if label != "personal" else _personal("lexicon.md", 12000)
+            if not lx:
+                continue
             parts.append(f'<lexicon source="{label}">\n{lx}\n</lexicon>')
             terms += re.findall(r"`([^`\n]{1,48})`", lx)  # only code names: the rest are plain phrases
     seen: set[str] = set()
@@ -129,23 +178,23 @@ def project_context(project: Path | None, tech: bool = False) -> tuple[str, list
     return "\n\n".join(parts), uniq
 
 
-def _ensure(target: Path, template: str, fallback: str) -> Path:
-    if not target.exists():
-        target.parent.mkdir(parents=True, exist_ok=True)
+def _ensure(root: Path, rel: str, template: str, fallback: str) -> Path:
+    """The path of a glossary or lexicon, made from its template if there is none."""
+    if not (root / rel).exists():
         t = REPO_DIR / "examples" / template
-        target.write_text(t.read_text() if t.is_file() else fallback)
-    return target
+        return write_in(root, rel, t.read_text() if t.is_file() else fallback)
+    return root / rel
 
 
 def glossary_path() -> Path:
     """The current project's glossary (created from the template if missing), else the personal one."""
     project = resolve_project()
-    target = project / ".claude" / "dictation.md" if project else CONFIG_DIR / "glossary.md"
-    return _ensure(target, "dictation.md", "# Dictation glossary\n\n")
+    root, rel = (project, ".claude/dictation.md") if project else (CONFIG_DIR, "glossary.md")
+    return _ensure(root, rel, "dictation.md", "# Dictation glossary\n\n")
 
 
-def lexicon_path(project: Path | None = None, create: bool = True) -> Path:
+def lexicon_path(project: Path | None = None) -> Path:
     """The project's lexicon (created from the template if missing), else the personal one."""
     project = project or resolve_project()
-    target = project / LEXICON_FILES[0] if project else CONFIG_DIR / "lexicon.md"
-    return _ensure(target, "dictation-lexicon.md", "# Technical lexicon\n\n") if create else target
+    root, rel = (project, LEXICON_FILES[0]) if project else (CONFIG_DIR, "lexicon.md")
+    return _ensure(root, rel, "dictation-lexicon.md", "# Technical lexicon\n\n")

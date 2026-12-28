@@ -13,7 +13,8 @@ import subprocess
 import time
 from pathlib import Path
 
-from .config import LEXICON_FILES, SCAN_EFFORT, SCAN_MODEL, SCAN_PROMPT_FILE, log
+from .config import API_URL, LEXICON_FILES, SCAN_EFFORT, SCAN_MODEL, SCAN_PROMPT_FILE, log
+from .project import NEVER_READ, read_head, write_in
 
 SKIP_DIRS = {".git", "node_modules", "vendor", "third_party", "dist", "build", "out", "target", ".venv", "venv",
              "env", "__pycache__", ".mypy_cache", ".pytest_cache", ".tox", ".next", ".nuxt", "coverage",
@@ -24,9 +25,11 @@ MANIFESTS = ("package.json", "pyproject.toml", "setup.cfg", "requirements.txt", 
              "composer.json", "pom.xml", "build.gradle", "build.gradle.kts", "Makefile", "justfile",
              "docker-compose.yml", "docker-compose.yaml", "compose.yaml", "Dockerfile", "CMakeLists.txt",
              "meson.build", "mix.exs", "pubspec.yaml", "Package.swift", "deno.json", "turbo.json", "nx.json")
-NEVER_READ = re.compile(r"(^|/)(\.env[^/]*|.*\.(pem|key|p12|pfx|crt|sqlite3?|db)|.*(secret|credential|token).*)$", re.I)
-# A manifest such as docker-compose.yml may hold a password itself: its value is left out.
-_SECRET_VALUE = re.compile(r"(?im)^(.*?(?:passw(?:or)?d|secret|token|api_?key|credential)[\w\"']*\s*[:=]\s*)\S.*$")
+# A manifest may hold a password itself. Whatever follows a name that sounds like one is left out, in any of the
+# forms manifests use (key: value, KEY=value, ENV KEY value, <key>value), and so is a login inside an address.
+_SECRET_NAME = r"(?:pass|pwd|secret|token|api[-_.]?key|private[-_.]?key|credential|auth)"
+_SECRET_VALUE = re.compile(rf"""(?im)^(.*?{_SECRET_NAME}[\w.\-]*["']?(?:\s*[:=>]\s*|\s+))\S.*$""")
+_LOGIN = re.compile(r"(\w+://)[^/\s\"'<>]+@")
 
 _PY = re.compile(r"^(?:async\s+)?def\s+(\w+)|^class\s+(\w+)", re.M)
 _JS = re.compile(r"^export\s+(?:default\s+)?(?:async\s+)?(?:function\*?|class|const|let|interface|type|enum)\s+(\w+)"
@@ -48,7 +51,7 @@ _SKIP_COMMENT = re.compile(r"copyright|license|spdx|eslint|prettier|@ts-|use str
 def list_files(root: Path, limit: int = 4000) -> list[str]:
     """Tracked files (git ls-files honours .gitignore), else a walk that skips the usual build folders."""
     try:
-        out = subprocess.run(["git", "-C", str(root), "ls-files", "--cached", "--others", "--exclude-standard"],
+        out = subprocess.run(["git", "-C", str(root), "-c", "core.fsmonitor=false", "-c", "safe.bareRepository=explicit", "ls-files", "--cached", "--others", "--exclude-standard"],
                              capture_output=True, text=True, timeout=10)
         if out.returncode == 0 and out.stdout.strip():
             files = [f for f in out.stdout.splitlines() if not set(Path(f).parts) & SKIP_DIRS]
@@ -65,20 +68,9 @@ def list_files(root: Path, limit: int = 4000) -> list[str]:
     return files[:limit]
 
 
-def _head(root: Path, rel: str, limit: int) -> str:
-    """The start of a project file, or nothing for a binary one or a link that leads out of the project."""
-    try:
-        path = (root / rel).resolve()
-        if not path.is_relative_to(root.resolve()) or NEVER_READ.search(str(path.relative_to(root.resolve()))):
-            return ""
-        with path.open("rb") as f:
-            data = f.read(limit + 1)
-    except OSError:
-        return ""
-    if b"\0" in data[:2048]:
-        return ""  # binary
-    text = data[:limit].decode("utf-8", errors="replace")
-    return text + ("\n[... truncated]" if len(data) > limit else "")
+def without_secrets(manifest: str) -> str:
+    """A manifest without the values of its passwords, keys and logins."""
+    return _SECRET_VALUE.sub(r"\1[left out]", _LOGIN.sub(r"\1[left out]@", manifest))
 
 
 def leading_comment(text: str) -> str:
@@ -109,7 +101,7 @@ def outline(root: Path, files: list[str], budget: int) -> str:
             continue
         if re.search(r"\.min\.|_pb2\.py$|\.pb\.go$|\.d\.ts$|(^|/)(migrations|fixtures|testdata)/", rel):
             continue
-        text = _head(root, rel, 65536)
+        text = read_head(root, rel, 65536)
         if not text:
             continue
         names: list[str] = []
@@ -136,12 +128,12 @@ def digest(root: Path, existing: str | None = None) -> str:
     present = set(files)
     for rel in DOCS:
         if rel in present or (root / rel).is_file():
-            parts.append(f'<document path="{rel}">\n{_head(root, rel, 14000 if "README" in rel else 10000)}\n</document>')
+            parts.append(f'<document path="{rel}">\n{read_head(root, rel, 14000 if "README" in rel else 10000)}\n</document>')
     for rel in [f for f in files if Path(f).name in MANIFESTS and f.count("/") <= 1][:12]:
-        parts.append(f'<manifest path="{rel}">\n{_SECRET_VALUE.sub(r"\1[left out]", _head(root, rel, 4000))}\n</manifest>')
+        parts.append(f'<manifest path="{rel}">\n{without_secrets(read_head(root, rel, 4000))}\n</manifest>')
     glossary = root / ".claude" / "dictation.md"
     if glossary.is_file():
-        parts.append(f"<dictation_glossary>\n{_head(root, ".claude/dictation.md", 6000)}\n</dictation_glossary>")
+        parts.append(f"<dictation_glossary>\n{read_head(root, ".claude/dictation.md", 6000)}\n</dictation_glossary>")
     used = sum(len(p) for p in parts)
     parts.append(f"<source_outline>\n{outline(root, files, max(20000, 160000 - used))}\n</source_outline>")
     if existing:
@@ -158,7 +150,7 @@ def draft(root: Path, existing: str | None = None) -> tuple[str, dict]:
 
     text = digest(root, existing)
     key = api_key()
-    client = anthropic.Anthropic(timeout=300.0, max_retries=1, **({"api_key": key} if key else {}))
+    client = anthropic.Anthropic(base_url=API_URL, timeout=300.0, max_retries=1, **({"api_key": key} if key else {}))
     thinking, output_config = reasoning(SCAN_MODEL, SCAN_EFFORT)
     request = dict(model=SCAN_MODEL, max_tokens=16000, system=SCAN_PROMPT_FILE.read_text(), thinking=thinking,
                    output_config=output_config, messages=[{"role": "user", "content": text}])
@@ -187,17 +179,16 @@ HEADER = ("<!-- Technical lexicon, drafted by `dictate lexicon scan` on {date} (
 
 def scan(root: Path, replace: bool = False) -> tuple[Path, dict]:
     """Drafts the lexicon. Writes it in place if there's none yet (or replace), else next to it as a draft."""
-    target = root / LEXICON_FILES[0]
-    existing = target.read_text() if target.is_file() else None
+    rel = LEXICON_FILES[0]
+    existing = read_head(root, rel, 200_000) or None
+    if not existing and (root / rel).is_file():
+        raise RuntimeError(f"{root / rel} can't be read as a lexicon, so nothing was written")
     if existing and "drafted by `dictate lexicon scan`" not in existing and len(existing.strip()) < 40:
         existing = None  # an empty template
     body, stats = draft(root, existing)
     content = HEADER.format(date=time.strftime("%Y-%m-%d"), model=stats["model"]) + body + "\n"
-    out = target
-    if existing and not replace:
-        out = target.with_name("dictation-lexicon.draft.md")
+    if existing and replace:
+        write_in(root, f"{rel}.bak", existing)
     elif existing:
-        target.with_name("dictation-lexicon.md.bak").write_text(existing)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(content)
-    return out, stats
+        rel = rel.replace(".md", ".draft.md")
+    return write_in(root, rel, content), stats

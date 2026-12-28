@@ -30,7 +30,7 @@ def run(mic: bool) -> int:
     check(windows.available(), "kdotool installed (right paste keys, pasting into the right window)",
           "yay -S kdotool", optional=True)
     check(clip_helper() is not None, "rich-paste helper built (clip/wl-copy-multi)", f"make -C {REPO_DIR / 'clip'}")
-    ok = VENV_PYTHON.exists() and subprocess.run([str(VENV_PYTHON), "-c", "import anthropic, faster_whisper"],
+    ok = VENV_PYTHON.exists() and subprocess.run([str(VENV_PYTHON), "-I", "-c", "import anthropic, faster_whisper"],
                                                  capture_output=True).returncode == 0
     check(ok, "Python environment with anthropic and faster-whisper", str(REPO_DIR / "install.sh"))
     check(api_key() is not None, "Anthropic API key configured",
@@ -71,7 +71,7 @@ def run(mic: bool) -> int:
     print(f"      cleanup: clean mode {CLAUDE_MODEL} · structure mode {STRUCTURE_MODEL} ({effort(STRUCTURE_EFFORT)})"
           f" · technical wording {TECH_MODEL} ({effort(TECH_EFFORT)})")
     if mic:
-        wav = RUNTIME / "dictate-mic-check.wav"
+        wav = config.private_dir(RUNTIME) / "dictate-mic-check.wav"
         cmd = ["pw-record", "--rate", "16000", "--channels", "1", "--format", "s16"] + \
               (["--target", SOURCE] if SOURCE else [])
         print("      recording 2 s from the microphone, say something…", flush=True)

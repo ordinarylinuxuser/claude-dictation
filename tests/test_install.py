@@ -132,6 +132,19 @@ class Install(Machine):
         self.assertFalse((self.home / ".config/systemd/user/dictate-tray.service").exists())
         self.assertEqual(self.programs.calls("kwriteconfig6"), [])
 
+    def test_make_is_looked_for(self):  # DIC-21.2
+        (self.programs.dir / "make").unlink()
+        self.assertIn("Missing packages: make", self.run_script("install.sh")[1])
+
+    def test_a_key_in_the_settings_file_counts(self):  # DIC-22.1
+        self.run_script("install.sh")
+        (self.config / "env").write_text("DICTATE_ANTHROPIC_API_KEY=x\n")
+        text = self.run_script("install.sh")[1]
+        self.assertIn("already configured", text)
+        self.assertNotIn("No API key yet", text)
+        (self.config / "env").unlink()
+        self.assertIn("No API key yet", self.run_script("install.sh", DICTATE_ANTHROPIC_API_KEY="only-in-this-shell")[1])
+
     def test_dry_run_changes_nothing(self):  # DIC-21.6
         for script, step in (("install.sh", "would add SessionStart"), ("uninstall.sh", "==> Claude Code hooks")):
             before = self.tree()
@@ -168,6 +181,23 @@ class Uninstall(Machine):
         self.assertEqual(json.loads(self.settings.read_text()), MINE)
         self.assertIn("my-dictate.desktop", text)
         self.assertIn(f"Kept {self.config} (settings, API key) and {self.state} (history)", text)
+
+    def test_says_what_it_could_not_delete(self):  # DIC-24.4
+        elsewhere = self.home.parent / "elsewhere"
+        self.config.rename(elsewhere)
+        self.config.symlink_to(elsewhere)
+        code, text = self.run_script("uninstall.sh", "--purge", answers=(("[y/N] ", "y"),))
+        self.assertEqual((code, (elsewhere / "anthropic_key").exists(), self.state.exists()), (1, True, False))
+        self.assertIn(f"NOT deleted: {self.config}", text)
+
+    def test_goes_on_without_make(self):  # DIC-24.1
+        self.programs.add("make", "exit 2")
+        code, text = self.run_script("uninstall.sh")
+        self.assertEqual((code, json.loads(self.settings.read_text())), (0, MINE), text)
+
+    def test_help_is_only_help(self):
+        for script in ("install.sh", "uninstall.sh"):
+            self.assertNotIn("set -", self.run_script(script, "--help")[1])
 
     def test_deletes_the_rest_only_on_a_yes(self):  # DIC-24.4
         for answers, left in (((), True), ((("[y/N] ", "n"),), True), ((("[y/N] ", "y"),), False)):
