@@ -98,12 +98,22 @@ class Reasoning(unittest.TestCase):
         self.assertEqual(claude.reasoning("claude-sonnet-5-5", "off")[0], {"type": "between_tools"})
         self.assertEqual(claude.reasoning("claude-haiku-5-5", "off")[0], {"type": "disabled"})
         self.assertEqual(claude.reasoning("claude-opus-5-5", "high"), ({"type": "adaptive"}, {"effort": "high"}))
-        self.assertEqual(cleanup.pick_model("clean", False)[0], cleanup.CLAUDE_MODEL)
-        self.assertEqual(cleanup.pick_model("clean", True)[0], cleanup.TECH_MODEL)
-        self.assertEqual(cleanup.pick_model("structure", True)[0], cleanup.STRUCTURE_MODEL)
+        for mode, tech, model, longest in (("clean", False, cleanup.CLAUDE_MODEL, 20),
+                                           ("clean", True, cleanup.TECH_MODEL, 20),
+                                           ("structure", True, cleanup.STRUCTURE_MODEL, 60)):  # the hot paths' budgets
+            with self.subTest(mode, tech=tech):
+                got, _, timeout = cleanup.pick_model(mode, tech)
+                self.assertEqual((got, 2 * timeout), (model, longest))  # it is asked twice at most
 
 
 class Asking(unittest.TestCase):
+    def test_follows_no_redirect(self):  # the threat model's SEC-NET: the words go to API_URL only
+        package = mock.MagicMock()
+        with mock.patch.dict("sys.modules", anthropic=package):
+            claude.new_client("key", 5)
+        package.DefaultHttpxClient.assert_called_once_with(follow_redirects=False)
+        self.assertIs(package.Anthropic.call_args.kwargs["http_client"], package.DefaultHttpxClient.return_value)
+
     def test_a_model_that_can_be_has_a_substitute(self):
         for model, stream, where in (("claude-haiku-5-5", False, "messages.create"),
                                      ("claude-sonnet-5-5", False, "beta.messages.create"),

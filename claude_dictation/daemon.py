@@ -25,6 +25,7 @@ from .cleanup import Cleaner
 from .config import (
     APP,
     DELIVERY,
+    HISTORY,
     KEEP_AUDIO,
     MAX_SECONDS,
     RUNTIME,
@@ -70,25 +71,40 @@ class Job:
     announced: threading.Event = field(default_factory=threading.Event)  # its first notification is out
     recorded: threading.Event = field(default_factory=threading.Event)   # the recording is closed, and can be read
     usable: bool = False  # there is something to transcribe
+    cancelled: bool = False    # what is heard goes to the history, and nowhere else
+    handed_over: bool = False  # it is being pasted, so it is too late to cancel
+    dialog: subprocess.Popen[str] | None = None  # the preview, while it is open
+    answer: queue.SimpleQueue = field(default_factory=queue.SimpleQueue)  # Claude's, or why there is none
 
 
 class NoPreview(Exception):
     """The preview could not be shown, so nobody has seen the text."""
 
 
-def review(raw: str, cleaned: str, warning: str | None) -> str | None:
-    """The optional preview: an editable box. None if you cancel."""
+class Cancelled(Exception):
+    """You cancelled this dictation while it was worked on."""
+
+
+def review(raw: str, cleaned: str, warning: str | None, job: Job) -> str | None:
+    """The optional preview: an editable box. None if you discard the text there."""
     heard = raw if len(raw) <= 400 else raw[:400] + "…"
     label = ("⚠ " + warning + "\n\n" if warning else "") + \
         "Edit if needed. OK delivers it, Cancel discards it.\n\nHeard: " + heard
     try:
-        r = subprocess.run(["kdialog", "--title", "Dictation → Claude", "--geometry", "900x420",
-                            "--textinputbox", label, "--", cleaned], capture_output=True, text=True)
+        job.dialog = subprocess.Popen(["kdialog", "--title", "Dictation → Claude", "--geometry", "900x420",
+                                       "--textinputbox", label, "--", cleaned],
+                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     except FileNotFoundError:
         raise NoPreview("kdialog isn't installed") from None
-    if r.returncode not in (0, 1):  # 1 is Cancel
+    with job.dialog as dialog:
+        if job.cancelled:  # just before it opened, so cancel() saw no dialog to close
+            dialog.terminate()
+        text = dialog.communicate()[0]
+    if job.cancelled:
+        raise Cancelled
+    if dialog.returncode not in (0, 1):  # 1 is Cancel
         raise NoPreview("kdialog could not open")
-    return r.stdout.rstrip("\n") if r.returncode == 0 else None
+    return text.rstrip("\n") if dialog.returncode == 0 else None
 
 
 class Daemon:
@@ -101,12 +117,16 @@ class Daemon:
         self.notify = Notifier()          # for setting changes and "paste again"
         self.recording: Job | None = None
         self.jobs: queue.Queue[Job] = queue.Queue()
-        self.pending = 0                  # finished recordings not yet delivered
+        self.unfinished: list[Job] = []   # recorded, and not yet worked off; the newest is last
         self.current: Job | None = None   # the one the worker is on
         self.stage = ""
         self.last_text: str | None = None
         self._ids = itertools.count(1)
         threading.Thread(target=self._worker, daemon=True).start()
+
+    @property
+    def pending(self) -> int:
+        return len(self.unfinished)
 
     # ------------------------------------------------------------ recording
 
@@ -150,7 +170,7 @@ class Daemon:
                 return None
             self.recording = None
             if queue_it:  # here, so recordings are worked on in the order they were made
-                self.pending += 1
+                self.unfinished.append(job)
                 self.jobs.put(job)
         if job.limit:
             job.limit.cancel()
@@ -181,15 +201,36 @@ class Daemon:
             job.recorded.set()
 
     def cancel(self) -> str:
-        """Throws the recording away."""
+        """Throws the recording away. With none, it stops the newest dictation that is not being pasted yet."""
         job = self._take(None, queue_it=False)
-        if not job:
-            return "nothing to cancel"
-        job.recorder.stop()
-        self._discard(job)
-        job.announced.wait(5)
-        job.notify("cancelled", "Nothing was pasted.")
+        if job:
+            job.recorder.stop()
+            self._discard(job)
+            job.announced.wait(5)
+            job.notify("cancelled", "Nothing was pasted.")
+            return "cancelled"
+        with self.lock:
+            job = self._cancellable()
+            if not job:
+                return "nothing to cancel"
+            job.cancelled = True
+        job.answer.put(Cancelled())
+        if job.dialog:
+            job.dialog.terminate()
+        kept = " What was heard goes to the history." if HISTORY else ""
+        job.notify("cancelled", f"Nothing was pasted.{kept}", last=True)
         return "cancelled"
+
+    def _cancellable(self) -> Job | None:
+        """The newest dictation that is worked on, and not being pasted yet."""
+        return next((job for job in reversed(self.unfinished) if not (job.cancelled or job.handed_over)), None)
+
+    def _go_on(self, job: Job, to_paste: bool = False) -> None:
+        """Raises Cancelled if you cancelled it. to_paste: from here on you can't."""
+        with self.lock:
+            if job.cancelled:
+                raise Cancelled
+            job.handed_over = to_paste
 
     def _discard(self, job: Job) -> None:
         if not KEEP_AUDIO:
@@ -216,12 +257,12 @@ class Daemon:
                 if job.usable:
                     self._process(job)
             except Exception as e:  # keep the service alive whatever happens
-                self._failed(job, e)
+                self._failed(job.notify, e)
             finally:
                 self._discard(job)
                 with self.lock:
                     self.current, self.stage = None, ""
-                    self.pending -= 1
+                    self.unfinished.remove(job)
 
     def _process(self, job: Job) -> None:
         t0 = time.monotonic()
@@ -230,6 +271,8 @@ class Daemon:
             job.notify("silent", "The recording is pure silence, so no audio reaches the microphone. "
                                  "In a VM, check that the viewer's recording stream goes to your mic. "
                                  "Test with: dictate doctor --mic")
+            return
+        if job.cancelled and not HISTORY:
             return
         project = job.project
         tech = job.tech and job.mode != "raw"
@@ -251,19 +294,27 @@ class Daemon:
             "delivery": None, "error": None}
         failure = None
         try:
+            self._go_on(job)
             self._tidy(job, row, context, line)
+            self._go_on(job)
             self._hand_over(job, row)
+        except Cancelled:
+            log(f"job {job.id}: cancelled")
         except Exception as e:
             failure = e
             row["error"] = str(e)
         kept = history.append(row)
         if failure:
-            self._failed(job, failure, "What you said is in the history. " if kept else f"What you said: {raw}. ")
+            self._failed(job.notify, failure,
+                         "What you said is in the history. " if kept else f"What you said: {raw}. ")
 
-    def _failed(self, job: Job, e: Exception, words: str = "") -> None:
+        elif job.cancelled and HISTORY and not kept:
+            job.notify("error", "What you said could not be kept in the history. To find out more: dictate doctor")
+
+    def _failed(self, notify: Notifier, e: Exception, words: str = "") -> None:
         """Logs a failure and tells the user. words: for the user only, as the journal keeps what it gets."""
         log("error: " + "".join(traceback.format_exception(e)))
-        job.notify("error", f"{str(e).rstrip('.')}. {words}To find out more: dictate doctor")
+        notify("error", f"{str(e).rstrip('.')}. {words}To find out more: dictate doctor")
 
     def _tidy(self, job: Job, row: history.Row, context: str, line: str) -> None:
         """Has Claude turn the words into the prompt, and notes the result in the row."""
@@ -271,11 +322,22 @@ class Daemon:
             self.stage = "cleaning"
             job.notify("cleaning", line)
         t = time.monotonic()
-        row["cleaned"], row["warning"] = self.clean(row["raw"], context, job.mode, row["tech"])
+        threading.Thread(target=self._ask, args=(job, row["raw"], context, row["tech"]), daemon=True).start()
+        answer = job.answer.get()
+        if isinstance(answer, Exception):
+            raise answer
+        row["cleaned"], row["warning"], model = answer
         row["cleanup_s"] = round(time.monotonic() - t, 2)
-        row["claude"] = self.clean.last_model if job.mode != "raw" else None
+        row["claude"] = model if job.mode != "raw" else None
         log(f"job {job.id}: stt {row['stt_s']}s, cleanup {row['cleanup_s']}s ({row['claude']}"
             f"{', tech' if row['tech'] else ''}), project={row['project'] or None}")
+
+    def _ask(self, job: Job, raw: str, context: str, tech: bool) -> None:
+        """Runs beside the worker, which leaves it behind when you cancel: the next dictation need not wait for it."""
+        try:
+            job.answer.put((*self.clean(raw, context, job.mode, tech), self.clean.last_model))
+        except Exception as e:
+            job.answer.put(e)
 
     def _hand_over(self, job: Job, row: history.Row) -> None:
         """Shows the text if you review first, and puts it in your window."""
@@ -287,7 +349,7 @@ class Daemon:
             self.stage = "reviewing"
             job.notify("review", "Edit if needed, then OK to paste.")
             try:
-                text = review(row["raw"], text, warning) or ""
+                text = review(row["raw"], text, warning, job) or ""
             except NoPreview as e:  # text you have not seen is never pasted
                 how, warning = "clipboard", f"No preview: {e}. The text is on the clipboard, not pasted."
             else:
@@ -295,6 +357,7 @@ class Daemon:
             if not text.strip():
                 job.notify("cancelled", "Discarded in the preview.")
                 return
+        self._go_on(job, to_paste=True)
         row["final"] = self.last_text = text
         self.stage = "delivering"
         row["delivery"] = deliver(text, how, job.notify, job.target_window, after_dialog=job.show_preview)
@@ -317,8 +380,7 @@ class Daemon:
             if deliver(text, DELIVERY, self.notify) == "pasted":
                 self.notify("pasted", text)
         except Exception as e:  # nobody waits for this thread, so it has to say so itself
-            log("error: " + "".join(traceback.format_exception(e)))
-            self.notify("error", f"{str(e).rstrip('.')}. To find out more: dictate doctor")
+            self._failed(self.notify, e)
 
     # ------------------------------------------------------------ interface
 
@@ -326,6 +388,7 @@ class Daemon:
         """What the tray shows. settings: also those the service runs with, for doctor."""
         with self.lock:
             rec, job, pending, stage = self.recording, self.recording or self.current, self.pending, self.stage
+            can_cancel = bool(rec or self._cancellable())
         now = defaults()
         project = resolve_project()
         shown = job.project if job else project
@@ -337,6 +400,7 @@ class Daemon:
             "tech": job.tech if job else now["tech"],
             "defaults": now,
             "project": str(shown or ""), "lexicon": bool(lexicon_files(shown)), "can_scan": project is not None,
+            "can_cancel": can_cancel,
             "seconds": round(rec.recorder.seconds) if rec else 0, "whisper": WHISPER_MODEL,
         }
         if settings:
@@ -379,6 +443,12 @@ class Daemon:
             except (OSError, ValueError) as e:
                 log(f"a request was not answered: {e!r}")
 
+    def _forget(self) -> None:
+        """Clears old dictations from the history: now, and four times a day."""
+        while True:
+            history.forget_old()
+            threading.Event().wait(6 * 3600)
+
     def serve(self) -> None:
         """Listens for requests until the service is stopped."""
         private_dir(RUNTIME)
@@ -391,6 +461,7 @@ class Daemon:
         log(f"listening on {SOCK}")
         for problem in SETTING_PROBLEMS:
             log(problem)
+        threading.Thread(target=self._forget, daemon=True).start()
 
         def end(*_: object) -> None:
             SOCK.unlink(missing_ok=True)

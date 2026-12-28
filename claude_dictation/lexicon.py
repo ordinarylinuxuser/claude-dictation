@@ -1,9 +1,9 @@
 """`dictate lexicon scan`: reads the project and has Claude draft its technical lexicon.
 
 The digest holds what a newcomer would skim to learn a codebase's vocabulary: the file list, the
-README and CLAUDE.md, the manifests, and each source file's leading comment and top-level names.
-Nothing else is read, so .env files, keys and data files never leave the machine. Nor does a link out of
-the project, or the value of a password in a manifest.
+README, CLAUDE.md and the like (DOCS), the manifests, the glossary, the lexicon there is, and each source
+file's leading comment and top-level names. Nothing else is read, so .env files, keys and data files
+never leave the machine. Nor does a link out of the project, or the value of a password in a manifest.
 """
 from __future__ import annotations
 
@@ -33,6 +33,7 @@ _SECRET_NAME = (r"(?:pass|pwd|secret|token|api[-_.]?key|private[-_.]?key|credent
                 r"|[-_.]keys?(?![a-z])|(?-i:[a-z]Keys?)(?![a-z]))")
 _SECRET_VALUE = re.compile(rf"""(?im)^(.*?{_SECRET_NAME}[\w.\-]*["']?(?:\s*[:=>]\s*|\s+))\S.*$""")
 _SECRET_BELOW = re.compile(rf"""(?i){_SECRET_NAME}[\w.\-]*["']?\s*[:=>]\s*(?:[|>][-+\d]*)?\s*$""")
+_SECRET_OPEN = re.compile(rf"""(?i){_SECRET_NAME}[\w.\-]*["']?\s*[:=]\s*(\"\"\"|\'\'\'|[\[{{])(.*)$""")
 # What the keys of well-known services look like, whatever they are called.
 _KEY_SHAPE = re.compile(r"\b(?:(?:sk|pk|rk)[-_][\w-]{16,}|A[KS]IA[A-Z0-9]{12,}|gh[pousr]_\w{20,}|github_pat_\w{20,}"
                         r"|glpat-[\w-]{16,}|xox[a-z]-[\w-]{10,}|AIza[\w-]{30,}|npm_\w{30,})"
@@ -77,14 +78,28 @@ def list_files(root: Path, limit: int = 4000) -> list[str]:
     return files[:limit]
 
 
+def _open_after(opens: str, text: str, depth: int) -> int:
+    """How many brackets, or the one quote, are still open after this text."""
+    if opens in ("[", "{"):
+        return depth + text.count(opens) - text.count("]" if opens == "[" else "}")
+    return 0 if opens in text else depth
+
+
 def without_secrets(manifest: str) -> str:
     """A manifest without the values of its passwords, keys and logins."""
     lines: list[str] = []
     below: int | None = None  # how far the name is set in, while its value goes on in the lines below it
+    opens, depth = "", 0      # the same for a value in quotes or brackets, until they close
     for line in _LOGIN.sub(r"\1[left out]@", _KEY_SHAPE.sub("[left out]", manifest)).split("\n"):
+        if depth > 0:
+            depth = _open_after(opens, line, depth)
+            continue
         indent = len(line) - len(line.lstrip())
         if below is not None and (not line.strip() or indent > below):
             continue
+        if m := _SECRET_OPEN.search(line):
+            opens, rest = m.groups()
+            depth = _open_after(opens, rest, 1)
         below = indent if _SECRET_BELOW.search(line) else None
         lines.append(line)
     return _SECRET_VALUE.sub(r"\1[left out]", "\n".join(lines))
@@ -109,6 +124,7 @@ def leading_comment(text: str) -> str:
 
 
 def outline(root: Path, files: list[str], budget: int) -> str:
+    """A line for each source file: what it is for, and its top-level names. budget: the most characters."""
     lines: list[str] = []
     used = 0
     for rel in files:
@@ -138,6 +154,7 @@ def outline(root: Path, files: list[str], budget: int) -> str:
 
 
 def digest(root: Path, existing: str | None = None) -> str:
+    """All that a scan sends about the project. existing: the lexicon there is, to add to."""
     files = list_files(root)
     parts = [f"<project name=\"{root.name}\">"]
     listing = "\n".join(files[:1500]) + (f"\n[... {len(files) - 1500} more]" if len(files) > 1500 else "")

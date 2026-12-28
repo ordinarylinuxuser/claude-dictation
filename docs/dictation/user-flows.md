@@ -13,6 +13,7 @@ flowchart TD
   recording -->|pauses, or presses again| heardSpeech{Words in it?}
   heardSpeech -->|no| saysSilent[Says silent, too short, or no speech]
   heardSpeech -->|yes| tidies[Tidies the words]
+  tidies -->|cancels| notUsed[Nothing pasted, words kept in the history]
   tidies -->|cannot| wordsAsHeard[Words as heard, with the reason]
   tidies -->|only filler| nothingToPaste[Says there is nothing to paste]
   tidies -->|done| previewOn{Preview on?}
@@ -20,7 +21,7 @@ flowchart TD
   previewOn -->|yes| reviews[Reads and edits]
   previewOn -->|no| pastes[Pastes into the window dictated for]
   reviews -->|OK| pastes
-  reviews -->|Cancel| discarded[Nothing pasted]
+  reviews -->|Cancel, or cancels| notUsed
   pastes --> sendsIt[Reads it in Claude, and sends it]
 ```
 

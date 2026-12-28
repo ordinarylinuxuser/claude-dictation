@@ -27,6 +27,7 @@ def expect(what, want) -> None:
 def status(state: str, **defaults) -> dict:
     defaults = {"mode": "clean", "preview": True, "autostop": True, "tech": False, **defaults}
     return {"state": state, "stage_text": "", "pending": 0, "project": "", "lexicon": True, "can_scan": True,
+            "can_cancel": state != "idle",
             "seconds": 3, "defaults": defaults, **defaults}
 
 

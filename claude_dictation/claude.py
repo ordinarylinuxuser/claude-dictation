@@ -33,7 +33,9 @@ def new_client(key: str | None, timeout: float) -> Any:
     """A client for Anthropic's API. Any: the package is only there in the environment the installer makes."""
     import anthropic
 
-    return anthropic.Anthropic(base_url=API_URL, timeout=timeout, max_retries=1, **({"api_key": key} if key else {}))
+    direct = anthropic.DefaultHttpxClient(follow_redirects=False)  # what you said goes to API_URL, and nowhere else
+    return anthropic.Anthropic(base_url=API_URL, timeout=timeout, max_retries=1, http_client=direct,
+                               **({"api_key": key} if key else {}))
 
 
 def ask(client: Any, request: dict[str, Any], stream: bool = False) -> Any:

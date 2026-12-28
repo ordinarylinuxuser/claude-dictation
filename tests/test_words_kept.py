@@ -1,5 +1,6 @@
 """What was said is never lost, or pasted when it should not be: fallbacks, the preview, paste again, the history."""
 import json
+import time
 import unittest
 from types import SimpleNamespace
 from unittest import mock
@@ -44,7 +45,8 @@ class Fallback(unittest.TestCase):
         client.with_options = lambda **_: client
         errors = {name: getattr(self, name) for name in ("AuthenticationError", "RateLimitError", "APIConnectionError",
                                                          "APIStatusError")}
-        with mock.patch.dict("sys.modules", anthropic=SimpleNamespace(Anthropic=lambda **_: client, **errors)):
+        package = SimpleNamespace(Anthropic=lambda **_: client, DefaultHttpxClient=lambda **_: None, **errors)
+        with mock.patch.dict("sys.modules", anthropic=package):
             return sandbox.output(cleanup.Cleaner(), SAID, "", mode)[0]
 
     def test_words_as_heard_with_the_reason(self):  # DIC-12.1
@@ -200,6 +202,45 @@ class History(unittest.TestCase):
         with Service() as s, mock.patch.object(history, "HISTORY", False):
             s.say(SAID)
             self.assertFalse(history.HISTORY_FILE.exists())
+
+    def keep(self, *days_ago: float | str, days: float = 90) -> list[str]:
+        """Writes a line for each age, or the text itself, clears the old ones, and returns what is left."""
+        def line(age) -> str:
+            when = time.localtime(time.time() - age * 86400) if isinstance(age, (int, float)) else None
+            stamp = "%Y-%m-%dT%H:%M:%S" + ("%z" if when and age < 50 else "")  # older lines have no offset
+            return json.dumps({"ts": time.strftime(stamp, when), "raw": str(age)}) if when else age
+        history.STATE_DIR.mkdir(parents=True, exist_ok=True)
+        history.HISTORY_FILE.write_text("".join(line(age) + "\n" for age in days_ago))
+        history.HISTORY_FILE.chmod(0o600)
+        with mock.patch.object(history, "HISTORY_DAYS", days):
+            sandbox.output(history.forget_old)
+        self.assertEqual(history.HISTORY_FILE.stat().st_mode & 0o777, 0o600)
+        self.assertEqual([p.name for p in history.STATE_DIR.glob("*history*")], ["history.jsonl"])
+        return [json.loads(x)["raw"] if x.startswith("{") else x for x in history.HISTORY_FILE.read_text().splitlines()]
+
+    def test_old_dictations_go(self):  # DIC-20.4
+        for given, days, left in (((200, 91, 89, 0), 90, ["89", "0"]), ((200, 91), 90, []), ((89, 0), 90, ["89", "0"]),
+                                  ((200, 0), 0, ["200", "0"]), ((8, 6), 7, ["6"]),
+                                  ((200, "broken", 1), 90, ["broken", "1"]), (("broken", 200, 1), 90, ["1"]),
+                                  (("broken",), 90, ["broken"]), ((), 90, [])):
+            with self.subTest(given=given, days=days):
+                self.assertEqual(self.keep(*given, days=days), left)
+
+    def test_a_linked_history_stays_a_link(self):  # DIC-20.4
+        real = sandbox.ROOT / "elsewhere.jsonl"
+        history.HISTORY_FILE.unlink(missing_ok=True)
+        history.HISTORY_FILE.symlink_to(real)
+        self.addCleanup(history.HISTORY_FILE.unlink)
+        self.assertEqual(self.keep(200, 1), ["1"])
+        self.assertTrue(history.HISTORY_FILE.is_symlink())
+
+    def test_no_copy_is_left_behind(self):  # DIC-20.4
+        copy = history.STATE_DIR / ".history.jsonl.new"
+        history.STATE_DIR.mkdir(parents=True, exist_ok=True)
+        copy.write_text("from a service that stopped")
+        self.assertEqual(self.keep(1, days=0), ["1"])  # which also looks for a copy
+        with mock.patch.object(history.shutil, "copyfileobj", side_effect=OSError("disk full")):
+            self.assertEqual(self.keep(200, 1), ["200", "1"])
 
     def test_a_long_history_with_a_broken_line(self):  # DIC-16.2
         with Service(), mock.patch.object(history, "TAIL", 200):

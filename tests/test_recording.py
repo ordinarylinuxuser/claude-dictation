@@ -1,4 +1,5 @@
 """Starting, stopping, cancelling, and queueing recordings."""
+import json
 import os
 import threading
 import unittest
@@ -86,6 +87,94 @@ class Cancel(unittest.TestCase):
             before = s.daemon.status()
             self.assertEqual(s.do("cancel"), "nothing to cancel")
             self.assertEqual((s.daemon.status(), s.titles()), (before, []))
+
+    def test_while_it_is_worked_on(self):  # DIC-03.4, DIC-03.5
+        for stage, asked in (("transcribing", 0), ("cleaning", 1), ("reviewing", 1)):
+            go, calls = threading.Event(), []
+
+            class Slow(Claude):
+                def __call__(self, raw, *rest, go=go, calls=calls, stage=stage):
+                    calls.append(raw)
+                    if stage == "cleaning":
+                        go.wait(20)
+                    return super().__call__(raw, *rest)
+
+            with self.subTest(stage), Service(Slow("Tidied."), preview="on" if stage == "reviewing" else "off",
+                                              programs={"kdialog": "exec sleep 20"}) as s:
+                s.words = [lambda go=go, stage=stage: (stage != "transcribing" or go.wait(5)) and "my words"]
+                s.record()
+                s.do("stop")
+                until(lambda s=s, stage=stage: s.daemon.stage == stage)
+                self.assertTrue(s.daemon.status()["can_cancel"])
+                self.assertEqual(s.do("cancel"), "cancelled")
+                self.assertFalse(s.daemon.status()["can_cancel"])
+                self.assertEqual(s.do("cancel"), "nothing to cancel")
+                if stage == "transcribing":  # the words are kept, so this is waited for, and nothing else is
+                    go.set()
+                s.wait()
+                go.set()
+                self.assertEqual((s.titles()[-1], s.pasted(), audio_left()), ("Cancelled", [], []))
+                row = json.loads(history.HISTORY_FILE.read_text().splitlines()[-1])
+                self.assertEqual((row["raw"], row["final"], row["delivery"]), ("my words", None, None))
+                self.assertEqual(len(calls), asked)
+                self.assertEqual(s.do("repaste"), "nothing to paste")  # DIC-16.3
+
+    def test_says_so_when_the_words_were_not_kept(self):  # DIC-03.5
+        for words, kept in ((RuntimeError("broken"), True), ("words", False)):
+            go = threading.Event()
+            with self.subTest(words), Service() as s, mock.patch.object(history, "append", lambda row, kept=kept: kept):
+                s.daemon.transcribe.hear = lambda *_, go=go, words=words: self.after(go, words)
+                s.record()
+                s.do("stop")
+                until(lambda s=s: s.daemon.stage == "transcribing")
+                s.do("cancel")
+                go.set()
+                s.wait()
+                self.assertEqual(s.titles()[-2:], ["Cancelled", "Dictation failed"])
+
+    def after(self, go, words):
+        go.wait(5)
+        if isinstance(words, Exception):
+            raise words
+        return words
+
+    def test_the_newest_goes_and_the_others_are_pasted(self):  # DIC-03.4
+        go = threading.Event()
+        with Service() as s:
+            s.words = [lambda: go.wait(5) and "first", "second"]
+            for _ in range(2):
+                s.record()
+                s.do("stop")
+            self.assertEqual(s.do("cancel"), "cancelled")
+            go.set()
+            s.wait()
+            self.assertEqual([asked[0] for asked in s.claude.asked], ["first"])
+            self.assertEqual((len(s.pasted()), s.clipboard.read_text()), (1, "first"))
+
+    def test_too_late_once_it_is_pasted(self):  # DIC-03.4
+        at, go = threading.Event(), threading.Event()
+        with Service() as s, mock.patch.object(daemon, "deliver", lambda *_, **__: at.set() or go.wait(5) and "pasted"):
+            s.words = ["words"]
+            s.record()
+            s.do("stop")
+            at.wait(5)
+            self.assertEqual(s.do("cancel"), "nothing to cancel")
+            go.set()
+            s.wait()
+            self.assertEqual(s.titles()[-1], "Pasted")
+
+    def test_with_the_history_off_nothing_is_heard(self):  # DIC-03.5, DIC-20.3
+        with Service() as s, mock.patch.object(daemon, "HISTORY", False), mock.patch.object(history, "HISTORY", False):
+            go = threading.Event()
+            s.words = [lambda: go.wait(5) and "first", AssertionError("heard")]
+            for _ in range(2):
+                s.record()
+                s.do("stop")
+            s.do("cancel")
+            go.set()
+            s.wait()
+            self.assertEqual(len(s.words), 1)
+            self.assertNotIn("goes to the history", " ".join(s.programs.calls("notify-send")))
 
 
 class Queue(unittest.TestCase):
