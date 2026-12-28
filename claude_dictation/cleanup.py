@@ -2,11 +2,10 @@
 from __future__ import annotations
 
 import json
-import os
 import threading
 
 from .config import (CLAUDE_MODEL, CONFIG_DIR, PROMPT_FILE, STRUCTURE_EFFORT, STRUCTURE_MODEL, TECH_EFFORT,
-                     TECH_MODEL, log)
+                     TECH_MODEL, env, log)
 
 # Models that can be re-run on a substitute model by the API if their safety classifier declines.
 # Haiku 5.5 has no server-side fallback.
@@ -67,9 +66,9 @@ def load_system_prompt() -> str:
 def api_key() -> str | None:
     # A dictation-only key, kept out of ANTHROPIC_API_KEY so Claude Code keeps using your claude.ai
     # login (an exported ANTHROPIC_API_KEY would take precedence there).
-    key = os.environ.get("DICTATE_ANTHROPIC_API_KEY")
+    key = env("ANTHROPIC_API_KEY", "")
     if key:
-        return key.strip()
+        return key
     f = CONFIG_DIR / "anthropic_key"
     return f.read_text().strip() if f.is_file() else None
 

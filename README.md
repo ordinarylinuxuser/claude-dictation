@@ -159,7 +159,7 @@ The installer is safe to run again, for example after pulling changes. It:
 - **Builds the rich-paste clipboard helper** (`clip/wl-copy-multi`).
 - **Links the `dictate` command** into `~/.local/bin`.
 - **Asks for your Anthropic API key**, stored only for dictation in `~/.config/dictate/anthropic_key`. Don't export `ANTHROPIC_API_KEY` in your shell: Claude Code would then bill that key instead of your claude.ai plan, and `/voice` would stop working.
-- **Writes a commented settings file**, `~/.config/dictate/env`.
+- **Writes a commented settings file**, `~/.config/dictate/env`. The service, the tray and every `dictate` command read it. A value that can't be used falls back to the default, and `dictate doctor` names it.
 - **Installs and starts the user services**: `dictate` (the daemon), `dictate-tray` (the tray icon) and `ydotool`.
 - **Adds the Claude Code hooks** that track which project you're in, after backing up `~/.claude/settings.json`.
 - **Adds KDE shortcuts**, unless you already have shortcuts that run `dictate`. KDE loads new command shortcuts at login.

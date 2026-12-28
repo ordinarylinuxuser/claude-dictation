@@ -1,7 +1,9 @@
 """Paths, DICTATE_* settings from the environment, and the settings you switch at runtime."""
 from __future__ import annotations
 
+import math
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -24,23 +26,71 @@ LEXICON_FILES = (".claude/dictation-lexicon.md",)  # per project; personal one: 
 MODES = ("clean", "structure", "raw")
 
 
-def env(name: str, default: str) -> str:
-    return os.environ.get(f"DICTATE_{name}", default)
+SETTING_PROBLEMS: list[str] = []  # settings that could not be used; the service logs them, doctor shows them
 
+
+def _clean(value: str) -> str:
+    """A setting's value without quotes, or the " # note" after it (systemd would keep the note)."""
+    value = re.sub(r"(^|\s+)#.*$", "", value.strip())
+    return value[1:-1] if len(value) > 1 and value[0] == value[-1] and value[0] in "\"'" else value
+
+
+def read_settings_file(path: Path) -> dict[str, str]:
+    """The DICTATE_* lines of the settings file. The service, tray and commands all read it here (D-DIC-001)."""
+    try:
+        lines = path.read_text(errors="replace").splitlines()
+    except OSError:
+        return {}
+    pairs = (line.split("=", 1) for line in lines if line.strip().startswith("DICTATE_") and "=" in line)
+    return {name.strip(): _clean(value) for name, value in pairs}
+
+
+_FILE = read_settings_file(CONFIG_DIR / "env")
+
+
+def env(name: str, default: str) -> str:
+    """A DICTATE_* setting: a variable set for this command, else the settings file, else the default."""
+    name = f"DICTATE_{name}"
+    return _clean(os.environ[name]) if name in os.environ else _FILE.get(name, default)
+
+
+def number(name: str, default: float) -> float:
+    """A setting that must be a number of zero or more. A wrong one falls back, so it never stops the service."""
+    value = env(name, str(default))
+    try:
+        n = float(value)
+        if math.isfinite(n) and n >= 0:
+            return n
+    except ValueError:
+        pass
+    SETTING_PROBLEMS.append(f"DICTATE_{name} should be a number, not {value!r}; using {default:g}")
+    return default
+
+
+def choice(name: str, default: str, *others: str) -> str:
+    """A setting with a fixed set of values."""
+    value = env(name, default)
+    if value in (default, *others):
+        return value
+    SETTING_PROBLEMS.append(f"DICTATE_{name} should be {', '.join((default, *others))}, not {value!r}; using {default}")
+    return default
+
+
+EFFORTS = ("low", "medium", "high", "xhigh", "max", "off")
 
 # Speech to text
 WHISPER_MODEL = env("WHISPER_MODEL", "small.en")       # or large-v3-turbo, distil-large-v3.5
 WHISPER_DEVICE = env("WHISPER_DEVICE", "cpu")
 WHISPER_COMPUTE = env("WHISPER_COMPUTE", "int8")
-WHISPER_THREADS = int(env("WHISPER_THREADS", str(os.cpu_count() or 4)))
-WHISPER_BEAM = int(env("BEAM", "1"))
+WHISPER_THREADS = int(number("WHISPER_THREADS", os.cpu_count() or 4))
+WHISPER_BEAM = max(1, int(number("BEAM", 1)))
 LANGUAGE = env("LANGUAGE", "en")                       # "" = auto-detect (multilingual models)
 
 # Recording
 SOURCE = env("SOURCE", "")                             # PipeWire node name; "" = default source
-MAX_SECONDS = float(env("MAX_SECONDS", "180"))
-AUTOSTOP_SECONDS = float(env("AUTOSTOP_SECONDS", "1.5"))  # pause length that ends a recording
-SPEECH_LEVEL = float(env("SPEECH_LEVEL", "0.012"))     # RMS above this counts as speech
+MAX_SECONDS = number("MAX_SECONDS", 180) or 180.0
+AUTOSTOP_SECONDS = number("AUTOSTOP_SECONDS", 1.5)     # pause length that ends a recording; 0 = never
+SPEECH_LEVEL = number("SPEECH_LEVEL", 0.012)           # RMS above this counts as speech
 SILENT_PEAK = 0.0005                                   # a whole recording below this is a dead mic
 
 # Cleanup
@@ -49,29 +99,38 @@ CLAUDE_MODEL = env("CLAUDE_MODEL", "claude-haiku-5-5")          # clean mode: fa
 # bullets, adding things you never said). In a replay of 19 real dictations Sonnet 5.5 at high effort
 # had no repeats and a third fewer added words, at about the same speed (~2.5 s), for ~1.2 cents each.
 STRUCTURE_MODEL = env("STRUCTURE_MODEL", "claude-sonnet-5-5")
-STRUCTURE_EFFORT = env("STRUCTURE_EFFORT", "high")              # low..max, or "off": no reasoning, fastest
+STRUCTURE_EFFORT = choice("STRUCTURE_EFFORT", "high", *EFFORTS)  # "off": no reasoning, fastest
 # Technical wording (`dictate tech on`): plain descriptions become the engineering terms the project uses.
 # In a replay of 9 plain-language dictations against drafted lexicons, Haiku added diagnoses and fixes
 # nobody said; Sonnet 5.5 with reasoning off translated faithfully in about 1 s.
-TECH_MODEL = env("TECH_MODEL", "claude-sonnet-5-5")   # clean mode with technical wording
-TECH_EFFORT = env("TECH_EFFORT", "off")               # low..max, or "off": no reasoning, fastest
+TECH_MODEL = env("TECH_MODEL", "claude-sonnet-5-5")             # clean mode with technical wording
+TECH_EFFORT = choice("TECH_EFFORT", "off", *EFFORTS)            # "off": no reasoning, fastest
 SCAN_MODEL = env("SCAN_MODEL", "claude-opus-5-5")               # drafts the lexicon (`dictate lexicon scan`)
-SCAN_EFFORT = env("SCAN_EFFORT", "high")
+SCAN_EFFORT = choice("SCAN_EFFORT", "high", *EFFORTS)
 
 # Delivery
-DELIVERY = env("DELIVERY", "paste")                    # paste | type | clipboard | print
+DELIVERY = choice("DELIVERY", "paste", "type", "clipboard", "print")
 PASTE_KEYS = env("PASTE_KEYS", "auto")                 # auto | ctrl+v | ctrl+shift+v
 PASTE_KEYS_FALLBACK = env("PASTE_KEYS_FALLBACK", "ctrl+shift+v")  # auto without kdotool
 RICH_PASTE = env("RICH_PASTE", "1") == "1"             # also offer text/html: real lists and bold in editors
 RESTORE_CLIPBOARD = env("RESTORE_CLIPBOARD", "0") == "1"
-FOCUS = env("FOCUS", "restore")                        # restore | warn | off: if you switched windows meanwhile
+FOCUS = choice("FOCUS", "restore", "warn", "off")      # if you switched windows meanwhile
 CONFIRM = env("CONFIRM", "1") != "0"                   # preview default if `dictate preview` was never set
 
 # Feedback and records
-NOTIFY_LEVEL = env("NOTIFY", "all")                    # all | results | errors | none
+NOTIFY_LEVEL = choice("NOTIFY", "all", "results", "errors", "none")
 HISTORY = env("HISTORY", "1") == "1"
 KEEP_AUDIO = env("KEEP_AUDIO", "0") == "1"
-PROJECT_MAX_AGE_H = float(env("PROJECT_MAX_AGE_HOURS", "24"))
+PROJECT_MAX_AGE_H = number("PROJECT_MAX_AGE_HOURS", 24)
+
+
+def in_use() -> dict[str, object]:
+    """The settings this program started with, so doctor can tell when the service has older ones."""
+    return {name: globals()[name] for name in (
+        "WHISPER_MODEL", "WHISPER_DEVICE", "WHISPER_COMPUTE", "LANGUAGE", "SOURCE", "MAX_SECONDS", "AUTOSTOP_SECONDS",
+        "SPEECH_LEVEL", "CLAUDE_MODEL", "STRUCTURE_MODEL", "STRUCTURE_EFFORT", "TECH_MODEL", "TECH_EFFORT", "DELIVERY",
+        "PASTE_KEYS", "PASTE_KEYS_FALLBACK", "RICH_PASTE", "RESTORE_CLIPBOARD", "FOCUS", "NOTIFY_LEVEL", "HISTORY",
+        "KEEP_AUDIO")}
 
 
 def log(msg: str) -> None:

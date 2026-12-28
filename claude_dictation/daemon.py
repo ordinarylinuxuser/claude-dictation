@@ -23,7 +23,8 @@ from . import history, windows
 from .audio import Recorder, peak_level
 from .cleanup import Cleaner
 from .config import (APP, DELIVERY, KEEP_AUDIO, MAX_SECONDS, RUNTIME, SILENT_PEAK, SOCK,
-                     WHISPER_MODEL, autostop_enabled, default_mode, log, preview_enabled, tech_enabled)
+                     SETTING_PROBLEMS, WHISPER_MODEL, autostop_enabled, default_mode, in_use, log, preview_enabled,
+                     tech_enabled)
 from .deliver import deliver
 from .notify import Notifier, describe
 from .project import lexicon_files, project_context, resolve_project
@@ -227,7 +228,7 @@ class Daemon:
             "lexicon": bool(lexicon_files(resolve_project())),
             "seconds": round(rec.recorder.seconds) if rec else 0,
             "project": str(resolve_project() or ""), "whisper": WHISPER_MODEL,
-            "recording": bool(rec), "busy": bool(self.pending),
+            "recording": bool(rec), "busy": bool(self.pending), "settings": in_use(),
         }
 
     def handle(self, req: dict) -> str:
@@ -262,6 +263,8 @@ class Daemon:
         os.chmod(SOCK, 0o600)
         srv.listen(8)
         log(f"listening on {SOCK}")
+        for problem in SETTING_PROBLEMS:
+            log(problem)
         signal.signal(signal.SIGTERM, lambda *_: (SOCK.unlink(missing_ok=True), sys.exit(0)))
         while True:
             conn, _ = srv.accept()
