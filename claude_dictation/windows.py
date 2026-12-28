@@ -1,8 +1,9 @@
-"""KWin windows through kdotool (AUR). Every function degrades to None/False without it."""
+"""KWin windows through kdotool (AUR), whose functions degrade to None/False without it, and opening a file."""
 from __future__ import annotations
 
 import shutil
 import subprocess
+from pathlib import Path
 
 TERMINAL_CLASSES = ("konsole", "yakuake", "alacritty", "kitty", "foot", "wezterm", "ghostty", "terminal", "xterm",
                     "tilix", "terminator", "warp")
@@ -17,6 +18,12 @@ def _kdotool(*args: str) -> str | None:
         return None
     out = r.stdout.strip()
     return out if r.returncode == 0 and out else None
+
+
+def open_file(path: Path) -> None:
+    """Opens a file in the program you use for it, and does not wait."""
+    subprocess.Popen(["xdg-open", str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     start_new_session=True)
 
 
 def available() -> bool:
@@ -43,4 +50,4 @@ def activate(window: str) -> bool:
 
 
 def is_terminal(cls: str | None) -> bool:
-    return bool(cls) and any(t in cls for t in TERMINAL_CLASSES)
+    return cls is not None and any(t in cls for t in TERMINAL_CLASSES)

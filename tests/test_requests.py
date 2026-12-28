@@ -1,13 +1,13 @@
 """The service's socket, and that nothing slow holds up the rest."""
 import json
-import os
 import socket
 import threading
 import unittest
+from types import SimpleNamespace
 from unittest import mock
 
 import sandbox
-from claude_dictation import cli, config, daemon, ipc
+from claude_dictation import cli, config, daemon, ipc, transcribe
 from service import Service, until
 
 
@@ -101,6 +101,25 @@ class Model(unittest.TestCase):
             go.set()
             s.wait()
             self.assertEqual(s.clipboard.read_text(), "said while it loads")
+
+    def test_loads_known_files_and_downloads_only_what_is_missing(self):  # the threat model's SEC-SUPPLY
+        pinned = transcribe.REVISIONS["small.en"]
+        for name, here, asked in (("small.en", True, [(pinned, True)]),
+                                  ("small.en", False, [(pinned, True), (pinned, False)]),
+                                  ("my/model", True, [(None, True)])):
+            with self.subTest(name, here=here):
+                calls = []
+
+                def load(_, revision, local_files_only, calls=calls, here=here, **_more):
+                    calls.append((revision, local_files_only))
+                    if local_files_only and not here:
+                        raise FileNotFoundError("not in the cache")
+                    return "model"
+                with mock.patch.dict("sys.modules", faster_whisper=SimpleNamespace(WhisperModel=load)), \
+                        mock.patch.object(transcribe, "WHISPER_MODEL", name):
+                    model = transcribe.Transcriber()
+                    sandbox.output(model.load)
+                self.assertEqual((calls, model.model), (asked, "model"))
 
 
 if __name__ == "__main__":

@@ -13,7 +13,8 @@ import subprocess
 import time
 from pathlib import Path
 
-from .config import API_URL, LEXICON_FILES, SCAN_EFFORT, SCAN_MODEL, SCAN_PROMPT_FILE, log
+from .claude import answer_text, api_key, ask, new_client, reasoning
+from .config import LEXICON_FILES, SCAN_EFFORT, SCAN_MODEL, SCAN_PROMPT_FILE, log
 from .project import NEVER_READ, read_head, write_in
 
 SKIP_DIRS = {".git", "node_modules", "vendor", "third_party", "dist", "build", "out", "target", ".venv", "venv",
@@ -51,11 +52,12 @@ _SKIP_COMMENT = re.compile(r"copyright|license|spdx|eslint|prettier|@ts-|use str
 def list_files(root: Path, limit: int = 4000) -> list[str]:
     """Tracked files (git ls-files honours .gitignore), else a walk that skips the usual build folders."""
     try:
-        out = subprocess.run(["git", "-C", str(root), "-c", "core.fsmonitor=false", "-c", "safe.bareRepository=explicit", "ls-files", "--cached", "--others", "--exclude-standard"],
+        out = subprocess.run(["git", "-C", str(root), "-c", "core.fsmonitor=false", "-c",
+                              "safe.bareRepository=explicit", "ls-files", "--cached", "--others",
+                              "--exclude-standard"],
                              capture_output=True, text=True, timeout=10)
         if out.returncode == 0 and out.stdout.strip():
-            files = [f for f in out.stdout.splitlines() if not set(Path(f).parts) & SKIP_DIRS]
-            return sorted(files)[:limit]
+            return sorted(f for f in out.stdout.splitlines() if not set(Path(f).parts) & SKIP_DIRS)[:limit]
     except (OSError, subprocess.SubprocessError):
         pass
     files: list[str] = []
@@ -128,7 +130,8 @@ def digest(root: Path, existing: str | None = None) -> str:
     present = set(files)
     for rel in DOCS:
         if rel in present or (root / rel).is_file():
-            parts.append(f'<document path="{rel}">\n{read_head(root, rel, 14000 if "README" in rel else 10000)}\n</document>')
+            text = read_head(root, rel, 14000 if "README" in rel else 10000)
+            parts.append(f'<document path="{rel}">\n{text}\n</document>')
     for rel in [f for f in files if Path(f).name in MANIFESTS and f.count("/") <= 1][:12]:
         parts.append(f'<manifest path="{rel}">\n{without_secrets(read_head(root, rel, 4000))}\n</manifest>')
     glossary = root / ".claude" / "dictation.md"
@@ -145,26 +148,15 @@ def digest(root: Path, existing: str | None = None) -> str:
 
 def draft(root: Path, existing: str | None = None) -> tuple[str, dict]:
     """Returns (lexicon Markdown, stats)."""
-    from .cleanup import FALLBACK_BETA, FALLBACK_MODELS, api_key, reasoning
-    import anthropic
-
     text = digest(root, existing)
-    key = api_key()
-    client = anthropic.Anthropic(base_url=API_URL, timeout=300.0, max_retries=1, **({"api_key": key} if key else {}))
     thinking, output_config = reasoning(SCAN_MODEL, SCAN_EFFORT)
-    request = dict(model=SCAN_MODEL, max_tokens=16000, system=SCAN_PROMPT_FILE.read_text(), thinking=thinking,
-                   output_config=output_config, messages=[{"role": "user", "content": text}])
+    request = {"model": SCAN_MODEL, "max_tokens": 16000, "system": SCAN_PROMPT_FILE.read_text(), "thinking": thinking,
+               "output_config": output_config, "messages": [{"role": "user", "content": text}]}
     t0 = time.monotonic()
-    if SCAN_MODEL in FALLBACK_MODELS:
-        with client.beta.messages.stream(betas=[FALLBACK_BETA], fallbacks="default", **request) as s:
-            resp = s.get_final_message()
-    else:
-        with client.messages.stream(**request) as s:
-            resp = s.get_final_message()
+    resp = ask(new_client(api_key(), timeout=300.0), request, stream=True)
     if resp.stop_reason == "refusal":
         raise RuntimeError("the model declined to draft a lexicon for this project")
-    out = "".join(b.text for b in resp.content if b.type == "text").strip()
-    out = re.sub(r"^```(?:markdown|md)?\n|\n```$", "", out).strip()
+    out = re.sub(r"^```(?:markdown|md)?\n|\n```$", "", answer_text(resp)).strip()
     stats = {"model": resp.model, "seconds": round(time.monotonic() - t0, 1), "digest_chars": len(text),
              "input_tokens": resp.usage.input_tokens, "output_tokens": resp.usage.output_tokens,
              "cut_off": resp.stop_reason == "max_tokens"}

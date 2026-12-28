@@ -9,8 +9,9 @@ import sys
 import threading
 import time
 import wave
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
+from typing import Any
 
 from .config import AUTOSTOP_SECONDS, SOURCE, SPEECH_LEVEL
 
@@ -23,6 +24,12 @@ def rms(samples: array.array) -> float:
     return math.sqrt(sum(x * x for x in samples) / len(samples)) / 32768 if samples else 0.0
 
 
+def record_command(wav: Path) -> list[str]:
+    """pw-record for the chosen microphone, into a WAV that load_wav can read."""
+    target = ["--target", SOURCE] if SOURCE else []
+    return ["pw-record", "--rate", str(RATE), "--channels", "1", "--format", "s16", *target, str(wav)]
+
+
 class PauseDetector:
     """Says when a pause follows speech. Fed one RMS value per 100 ms frame.
 
@@ -33,7 +40,7 @@ class PauseDetector:
     def __init__(self, pause_seconds: float, speech_level: float = SPEECH_LEVEL) -> None:
         self.pause_frames = max(1, round(pause_seconds / FRAME_SECONDS))
         self.speech_level = speech_level
-        self.noise = None
+        self.noise: float | None = None
         self.heard_speech = False
         self.quiet = 0
 
@@ -50,7 +57,7 @@ class PauseDetector:
 class Recorder:
     """pw-record into a 16 kHz mono WAV. Optionally calls on_pause when you stop talking."""
 
-    def __init__(self, wav: Path, on_pause: Callable[[], None] | None = None) -> None:
+    def __init__(self, wav: Path, on_pause: Callable[[], object] | None = None) -> None:
         self.wav = wav
         self.on_pause = on_pause
         self.proc: subprocess.Popen | None = None
@@ -58,10 +65,7 @@ class Recorder:
         self._done = threading.Event()
 
     def start(self) -> None:
-        cmd = ["pw-record", "--rate", str(RATE), "--channels", "1", "--format", "s16"]
-        if SOURCE:
-            cmd += ["--target", SOURCE]
-        self.proc = subprocess.Popen([*cmd, str(self.wav)], stdout=subprocess.DEVNULL, stderr=sys.stderr)
+        self.proc = subprocess.Popen(record_command(self.wav), stdout=subprocess.DEVNULL, stderr=sys.stderr)
         self.started = time.monotonic()
         if self.on_pause and AUTOSTOP_SECONDS > 0:
             threading.Thread(target=self._watch, daemon=True).start()
@@ -129,7 +133,7 @@ def peak_level(path: Path) -> float:
         return max((abs(x) for x in samples), default=0) / 32768
 
 
-def load_wav(path: Path):
+def load_wav(path: Path) -> Any:
     """16 kHz mono float32 numpy array, as faster-whisper wants it."""
     import numpy as np
 

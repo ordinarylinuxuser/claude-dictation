@@ -47,7 +47,7 @@ sequenceDiagram
 Two kinds, each with one owner, `config.py`.
 
 - **`DICTATE_*` settings** are in `~/.config/dictate/env`. `config.py` reads that file for the service, the tray, and every command alike. A variable set for one command wins over the file.
-- **Switches** changed while it runs, such as the mode, are one small file each in the state folder. All three programs read them each time.
+- **Switches** changed while it runs, such as the mode, are one small file each in the state folder. All three programs read them each time. The command, the tray, and the status follow one table, `SWITCHES`.
 - **Claude's address** is `DICTATE_API_URL`. The `ANTHROPIC_BASE_URL` that Claude Code may use does not count here.
 - **A wrong value** falls back to the default, and is named in the log. It never stops the service.
 
@@ -57,6 +57,7 @@ Two kinds, each with one owner, `config.py`.
 - **Hearing.** Whisper runs here, with the glossary's names as a hint.
 - **Tidying.** One request to Claude per dictation. The prompt says to rewrite, and never to answer.
 - **Structure mode.** Claude returns JSON of a fixed shape, and our code lays it out. So the layout does not depend on the model.
+- **Claude.** What the tidying and the lexicon scan share, such as the key and the client, is in `claude.py`.
 - **Falling back.** Anything that stops the request gives the words as heard, with the reason.
 
 ## Pasting
@@ -72,5 +73,7 @@ Two kinds, each with one owner, `config.py`.
 The tests run the real package with stand-ins for what is outside: small programs on the `PATH`, and stand-ins for Whisper and Claude. They keep to a folder of their own, so they never touch the user's settings.
 
 The tray's menu is tested for real, on a screen of its own, which needs `Xvfb`.
+
+`ruff` and `mypy` check the code too. Their versions are in `uv.lock`.
 
 No test asks the real Claude. After a change to a prompt or a model, try a few dictations with `dictate clean`.

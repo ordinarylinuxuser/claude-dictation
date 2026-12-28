@@ -28,6 +28,9 @@ What the workflow kit's own commands call. A feature the project has off needs n
 ### This project's
 
 <!-- wf:local list -->
+| Tool | What it is for | Need | Runs on | Without it |
+| --- | --- | --- | --- | --- |
+| `uv` | The check's linter, type checker, and lock, at the versions in `uv.lock`. Dictation itself does not need it. | required | all | `wf check --all` fails at lint, types, and lock. |
 <!-- /wf:local list -->
 
 ## Missing packages

@@ -1,10 +1,10 @@
 {
   "hooks": {
     "SessionStart": [
-      { "hooks": [ { "type": "command", "command": "$HOME/.local/bin/dictate hook" } ] }
+      { "hooks": [ { "type": "command", "command": "$HOME/.local/bin/dictate hook", "timeout": 5 } ] }
     ],
     "UserPromptSubmit": [
-      { "hooks": [ { "type": "command", "command": "$HOME/.local/bin/dictate hook" } ] }
+      { "hooks": [ { "type": "command", "command": "$HOME/.local/bin/dictate hook", "timeout": 5 } ] }
     ]
   }
 }

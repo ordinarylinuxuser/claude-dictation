@@ -6,12 +6,27 @@ import subprocess
 import wave
 
 from . import config, ipc, windows
-from .audio import peak_level
-from .cleanup import api_key
+from .audio import peak_level, record_command
+from .claude import api_key
 from .clipboard import clip_helper
-from .config import (APP, CLAUDE_MODEL, CONFIG_DIR, HOME, NOTIFY_LEVEL, REPO_DIR, RUNTIME, SOURCE, STRUCTURE_EFFORT,
-                     STRUCTURE_MODEL, TECH_EFFORT, TECH_MODEL, VENV_PYTHON, autostop_enabled,
-                     default_mode, preview_enabled, tech_enabled)
+from .config import (
+    APP,
+    CLAUDE_MODEL,
+    CONFIG_DIR,
+    HOME,
+    NOTIFY_LEVEL,
+    REPO_DIR,
+    RUNTIME,
+    STRUCTURE_EFFORT,
+    STRUCTURE_MODEL,
+    TECH_EFFORT,
+    TECH_MODEL,
+    VENV_PYTHON,
+    autostop_enabled,
+    default_mode,
+    preview_enabled,
+    tech_enabled,
+)
 from .project import lexicon_files, resolve_project
 
 
@@ -46,7 +61,7 @@ def run(mic: bool) -> int:
         check(active, f"service {unit} running", f"systemctl --user enable --now {unit}", optional=optional)
     status = ipc.status(settings=True)
     check(status is not None, "dictation service answers", f"journalctl --user -u {APP}")
-    used = (status or {}).get("settings")
+    used = status.get("settings") if status else None
     if used is not None:
         old = [name for name, value in config.in_use().items() if used.get(name) != value]
         check(not old, "the service uses your current settings" if not old else
@@ -72,11 +87,9 @@ def run(mic: bool) -> int:
           f" · technical wording {TECH_MODEL} ({effort(TECH_EFFORT)})")
     if mic:
         wav = config.private_dir(RUNTIME) / "dictate-mic-check.wav"
-        cmd = ["pw-record", "--rate", "16000", "--channels", "1", "--format", "s16"] + \
-              (["--target", SOURCE] if SOURCE else [])
         print("      recording 2 s from the microphone, say something…", flush=True)
         try:
-            subprocess.run(["timeout", "-s", "INT", "2", *cmd, str(wav)], capture_output=True)
+            subprocess.run(["timeout", "-s", "INT", "2", *record_command(wav)], capture_output=True)
             peak = peak_level(wav)
             check(peak > 0.02, f"microphone level (peak {peak:.3f})",
                   "pure silence: no audio reaches this machine (VM: route the viewer's recording stream to "

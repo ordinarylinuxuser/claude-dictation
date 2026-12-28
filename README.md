@@ -155,7 +155,7 @@ Or run `/voice` in the Claude Code CLI and hold Space. If the level is low, rais
 
 The installer is safe to run again, for example after pulling changes. It:
 - **Checks packages** and offers to install any that are missing with `sudo pacman`.
-- **Sets up the Python environment** in `~/.local/share/dictate/venv`, with anthropic and faster-whisper.
+- **Sets up the Python environment** in `~/.local/share/dictate/venv`, with anthropic and faster-whisper, in the exact versions that [requirements.lock](requirements.lock) lists.
 - **Builds the rich-paste clipboard helper** (`clip/wl-copy-multi`).
 - **Links the `dictate` command** into `~/.local/bin`.
 - **Asks for your Anthropic API key**, stored only for dictation in `~/.config/dictate/anthropic_key`. Don't export `ANTHROPIC_API_KEY` in your shell: Claude Code would then bill that key instead of your claude.ai plan, and `/voice` would stop working.
@@ -260,12 +260,13 @@ echo "um so like can you uh add a dash dash dry run flag to deploy dot sh" | ~/.
 | `daemon.py` | The service: one recording at a time, finished recordings queued as jobs for a single worker |
 | `audio.py` | Recording with `pw-record`, pause detection for auto-stop, silence check, WAV loading |
 | `transcribe.py` | faster-whisper, steered by the glossary |
+| `claude.py` | What every request to Claude shares: the key, the client, how much it thinks, and the substitute model |
 | `cleanup.py` | The Claude call (Haiku for clean mode, Sonnet for structure mode and technical wording) with a reused client and prompt caching, and the structure-mode schema and layout |
 | `project.py` | The current project, its context, glossary and lexicon, and the Claude Code hook |
 | `lexicon.py` | `dictate lexicon scan`: the project digest and the lexicon draft |
 | `deliver.py` | Paste or type into the right window, with the paste key chosen per window |
 | `clipboard.py` | Rich (HTML + Markdown) clipboard through `clip/wl-copy-multi` |
-| `windows.py` | Focused window and switching, through `kdotool` |
+| `windows.py` | Focused window and switching, through `kdotool`, and opening a file |
 | `notify.py` | The notification table and the one-bubble-per-dictation notifier |
 | `history.py` | The dictation log |
 | `ipc.py` | Talking to the service over its socket |
@@ -280,6 +281,14 @@ The tests run the real service, commands, installer and uninstaller, with stand-
 ```bash
 python3 -m unittest discover -s tests
 ```
+The linter and the type checker need [uv](https://docs.astral.sh/uv/), which fetches the versions in [uv.lock](uv.lock):
+```bash
+uv run --frozen --only-group check ruff check .
+```
+```bash
+uv run --frozen --only-group check mypy
+```
+[pyproject.toml](pyproject.toml) says how to move to newer versions.
 
 ## Suggestions and next steps
 

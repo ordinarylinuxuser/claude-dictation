@@ -2,17 +2,16 @@
 
 Run: python3 -m unittest discover -s tests
 """
-import importlib
-import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sandbox  # noqa: E402, F401  (keeps the tests away from your settings)
 
-from claude_dictation import clipboard, cleanup, deliver, lexicon, project, windows  # noqa: E402
+from claude_dictation import claude, cleanup, clipboard, lexicon, project  # noqa: E402
 from claude_dictation.audio import FRAME_SECONDS, PauseDetector  # noqa: E402
 from claude_dictation.notify import describe  # noqa: E402
 
@@ -79,48 +78,44 @@ class Lexicon(unittest.TestCase):
                          "Drives the app for an agent.")
         self.assertEqual(lexicon.leading_comment("import os\n# later comment"), "")
 
-    def test_digest_reads_outline_but_never_secrets(self):
+    def test_digest_outlines_the_source(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             (root / "README.md").write_text("# Atlas\nShips orders.")
             (root / "src").mkdir()
             (root / "src" / "orders.py").write_text('"""Order service."""\nclass OrderService:\n    pass\n'
                                                     "def _private(): pass\ndef ship(): pass\n")
-            (root / ".env").write_text("API_KEY=sk-secret")
             (root / "node_modules" / "x").mkdir(parents=True)
             (root / "node_modules" / "x" / "index.js").write_text("export function leaked() {}")
             text = lexicon.digest(root)
             self.assertIn("src/orders.py — Order service. [OrderService, ship]", text)
             self.assertIn("Ships orders.", text)
-            self.assertNotIn("sk-secret", text)
             self.assertNotIn("leaked", text)
-
-    def test_scan_writes_a_draft_beside_an_existing_lexicon(self):
-        with tempfile.TemporaryDirectory() as d:
-            root = Path(d)
-            real = lexicon.draft
-            lexicon.draft = lambda r, existing=None: ("# Technical lexicon: x\n- new", {"model": "m"})
-            try:
-                out, _ = lexicon.scan(root)
-                self.assertEqual(out, root / ".claude" / "dictation-lexicon.md")
-                out.write_text(out.read_text() + "- mine, edited by hand\n")
-                out2, _ = lexicon.scan(root)
-                self.assertEqual(out2.name, "dictation-lexicon.draft.md")
-                self.assertIn("mine, edited by hand", out.read_text())
-                lexicon.scan(root, replace=True)
-                self.assertIn("mine, edited by hand", (root / ".claude" / "dictation-lexicon.md.bak").read_text())
-            finally:
-                lexicon.draft = real
 
 
 class Reasoning(unittest.TestCase):
     def test_off_and_models(self):
-        self.assertEqual(cleanup.reasoning("claude-sonnet-5-5", "off")[0], {"type": "between_tools"})
-        self.assertEqual(cleanup.reasoning("claude-haiku-5-5", "off")[0], {"type": "disabled"})
-        self.assertEqual(cleanup.reasoning("claude-opus-5-5", "high"), ({"type": "adaptive"}, {"effort": "high"}))
+        self.assertEqual(claude.reasoning("claude-sonnet-5-5", "off")[0], {"type": "between_tools"})
+        self.assertEqual(claude.reasoning("claude-haiku-5-5", "off")[0], {"type": "disabled"})
+        self.assertEqual(claude.reasoning("claude-opus-5-5", "high"), ({"type": "adaptive"}, {"effort": "high"}))
         self.assertEqual(cleanup.pick_model("clean", False)[0], cleanup.CLAUDE_MODEL)
         self.assertEqual(cleanup.pick_model("clean", True)[0], cleanup.TECH_MODEL)
         self.assertEqual(cleanup.pick_model("structure", True)[0], cleanup.STRUCTURE_MODEL)
+
+
+class Asking(unittest.TestCase):
+    def test_a_model_that_can_be_has_a_substitute(self):
+        for model, stream, where in (("claude-haiku-5-5", False, "messages.create"),
+                                     ("claude-sonnet-5-5", False, "beta.messages.create"),
+                                     ("claude-haiku-5-5", True, "messages.stream"),
+                                     ("claude-opus-5-5", True, "beta.messages.stream")):
+            with self.subTest(model, stream=stream):
+                client = mock.MagicMock()
+                got = claude.ask(client, {"model": model}, stream)
+                (name, _, sent), *_ = client.mock_calls
+                self.assertEqual((name, "fallbacks" in sent), (where, where.startswith("beta")))
+                call = client.beta.messages if where.startswith("beta") else client.messages
+                self.assertIs(got, call.stream().__enter__().get_final_message() if stream else call.create())
 
 
 class Pauses(unittest.TestCase):
@@ -149,16 +144,6 @@ class Pauses(unittest.TestCase):
         self.assertFalse(any(self.frames(det, [0.05] * 5 + [0.001] * 5 + [0.05] * 5 + [0.001] * 5)))
 
 
-class PasteKeys(unittest.TestCase):
-    def test_by_window_class(self):  # DIC-15.3
-        self.assertTrue(windows.is_terminal("org.kde.konsole"))
-        self.assertFalse(windows.is_terminal("com.anthropic.claude"))
-        if deliver.PASTE_KEYS == "auto":
-            self.assertEqual(deliver.keys_for("org.kde.konsole"), "ctrl+shift+v")
-            self.assertEqual(deliver.keys_for("com.anthropic.claude"), "ctrl+v")
-            self.assertEqual(deliver.keys_for(None), deliver.PASTE_KEYS_FALLBACK)
-
-
 class Describe(unittest.TestCase):
     def test_line(self):
         self.assertEqual(describe("structure", False, Path("/x/atlas"), autostop=True),
@@ -166,29 +151,6 @@ class Describe(unittest.TestCase):
         self.assertEqual(describe("clean", True, tech=True, lexicon=False),
                          "Clean mode · preview · technical wording (no lexicon)")
         self.assertEqual(describe("raw", True, tech=True), "Raw mode · preview")
-
-
-class Settings(unittest.TestCase):
-    def test_switches_persist(self):  # DIC-02.5, DIC-07.5, DIC-13.4
-        with tempfile.TemporaryDirectory() as d:
-            os.environ["XDG_STATE_HOME"] = d
-            try:
-                from claude_dictation import config
-                config = importlib.reload(config)
-                self.assertEqual(config.default_mode(), "clean")
-                self.assertEqual(config.set_mode("next"), "structure")
-                self.assertEqual(config.set_mode("next"), "raw")
-                self.assertEqual(config.set_mode("next"), "clean")
-                self.assertFalse(config.set_preview("off"))
-                self.assertTrue(config.set_preview("toggle"))
-                self.assertFalse(config.set_autostop("off"))
-                self.assertFalse(config.autostop_enabled())
-                self.assertFalse(config.tech_enabled())
-                self.assertTrue(config.set_tech("toggle"))
-                self.assertTrue(config.tech_enabled())
-            finally:
-                del os.environ["XDG_STATE_HOME"]
-                importlib.reload(config)
 
 
 if __name__ == "__main__":

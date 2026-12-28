@@ -3,21 +3,27 @@ from __future__ import annotations
 
 import json
 import threading
+from typing import Any
 
-from .config import (API_URL, CLAUDE_MODEL, CONFIG_DIR, PROMPT_FILE, STRUCTURE_EFFORT, STRUCTURE_MODEL, TECH_EFFORT,
-                     TECH_MODEL, env, log)
-
-# Models that can be re-run on a substitute model by the API if their safety classifier declines.
-# Haiku 5.5 has no server-side fallback.
-FALLBACK_MODELS = {"claude-sonnet-5-5", "claude-opus-5-5", "claude-opus-5", "claude-fable-5-1", "claude-fable-5-2"}
-FALLBACK_BETA = "server-side-fallback-2026-07-01"
+from .claude import answer_text, api_key, ask, new_client, reasoning
+from .config import (
+    CLAUDE_MODEL,
+    CONFIG_DIR,
+    PROMPT_FILE,
+    STRUCTURE_EFFORT,
+    STRUCTURE_MODEL,
+    TECH_EFFORT,
+    TECH_MODEL,
+    log,
+)
 
 # Structure mode returns this shape, so the at-a-glance layout is guaranteed by code, not left to the model.
 STRUCTURE_SCHEMA = {
     "type": "object",
     "properties": {
-        "lead": {"type": "string", "description": "One or two short sentences, at most about 30 words, naming what the speaker "
-                 "asks for in general terms. No specifics: file names, steps and details belong in points."},
+        "lead": {"type": "string", "description": "One or two short sentences, at most about 30 words, naming "
+                 "what the speaker asks for in general terms. No specifics: file names, steps and details "
+                 "belong in points."},
         "steps": {"type": "array", "items": {"type": "string"},
                   "description": "Actions the speaker described in a set order, one per step; otherwise empty."},
         "points": {"type": "array", "items": {
@@ -31,8 +37,8 @@ STRUCTURE_SCHEMA = {
             "required": ["name", "text", "details"],
             "additionalProperties": False,
         }},
-        "closing": {"type": "string", "description": "The speaker's own request for feedback or ideas, if they made one; "
-                    "otherwise empty. Never invent one."},
+        "closing": {"type": "string", "description": "The speaker's own request for feedback or ideas, if they made "
+                    "one; otherwise empty. Never invent one."},
     },
     "required": ["lead", "steps", "points", "closing"],
     "additionalProperties": False,
@@ -64,23 +70,6 @@ def load_system_prompt() -> str:
     return (override if override.is_file() else PROMPT_FILE).read_text()
 
 
-def api_key() -> str | None:
-    # A dictation-only key, kept out of ANTHROPIC_API_KEY so Claude Code keeps using your claude.ai
-    # login (an exported ANTHROPIC_API_KEY would take precedence there).
-    key = env("ANTHROPIC_API_KEY", "")
-    if key:
-        return key
-    f = CONFIG_DIR / "anthropic_key"
-    return f.read_text().strip() if f.is_file() else None
-
-
-def reasoning(model: str, effort: str) -> tuple[dict, dict]:
-    """(thinking, output_config) for an effort level, where "off" means no reasoning at all."""
-    if effort == "off":  # Sonnet 5.5 turns thinking off with between_tools; the others take disabled
-        return ({"type": "between_tools"} if model == "claude-sonnet-5-5" else {"type": "disabled"}), {"effort": "low"}
-    return {"type": "adaptive"}, {"effort": effort}
-
-
 def pick_model(mode: str, tech: bool) -> tuple[str, str, float]:
     """(model, effort, timeout) for a dictation. The one retry makes the longest wait twice the timeout."""
     if mode == "structure":
@@ -99,14 +88,11 @@ class Cleaner:
         self._lock = threading.Lock()
         self.last_model: str | None = None  # the model that actually answered (a fallback included)
 
-    def _get_client(self):
-        import anthropic
-
+    def _get_client(self) -> Any:
         key = api_key()
         with self._lock:
             if self._client is None or key != self._key:  # a changed key file takes effect at once
-                kwargs = {"api_key": key} if key else {}
-                self._client = anthropic.Anthropic(base_url=API_URL, timeout=20.0, max_retries=1, **kwargs)
+                self._client = new_client(key, timeout=20.0)
                 self._key = key
             return self._client
 
@@ -119,7 +105,8 @@ class Cleaner:
                 log(f"warm-up skipped: {type(e).__name__}")
         threading.Thread(target=run, daemon=True).start()
 
-    def __call__(self, transcript: str, context: str, mode: str = "clean", tech: bool = False) -> tuple[str, str | None]:
+    def __call__(self, transcript: str, context: str, mode: str = "clean",
+                 tech: bool = False) -> tuple[str, str | None]:
         """Returns (text, warning). Falls back to the raw transcript on any API problem.
 
         tech: also translate plain descriptions into technical terms (see "Technical wording" in the prompt)."""
@@ -143,14 +130,10 @@ class Cleaner:
         thinking, output_config = reasoning(model, effort)
         if mode == "structure":
             output_config["format"] = {"type": "json_schema", "schema": STRUCTURE_SCHEMA}
-        request = dict(model=model, max_tokens=16000, system=load_system_prompt(), thinking=thinking,
-                       output_config=output_config, messages=[{"role": "user", "content": user}])
+        request = {"model": model, "max_tokens": 16000, "system": load_system_prompt(), "thinking": thinking,
+                   "output_config": output_config, "messages": [{"role": "user", "content": user}]}
         try:
-            client = self._get_client().with_options(timeout=timeout)
-            if model in FALLBACK_MODELS:  # a declined request is re-run on a substitute model, same call
-                resp = client.beta.messages.create(betas=[FALLBACK_BETA], fallbacks="default", **request)
-            else:
-                resp = client.messages.create(**request)
+            resp = ask(self._get_client().with_options(timeout=timeout), request)
             self.last_model = resp.model
             u = resp.usage
             log(f"cleanup: {resp.model}, {u.input_tokens} in (+{u.cache_read_input_tokens or 0} cached, "
@@ -169,7 +152,7 @@ class Cleaner:
             return transcript, "not tidied: no connection to Anthropic"
         if resp.stop_reason == "refusal":
             return transcript, "not tidied: Claude declined to rewrite this"
-        text = "".join(b.text for b in resp.content if b.type == "text").strip()
+        text = answer_text(resp)
         warning = None
         if mode == "structure" and resp.stop_reason != "max_tokens":
             try:

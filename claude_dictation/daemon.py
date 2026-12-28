@@ -22,10 +22,27 @@ from pathlib import Path
 from . import history, windows
 from .audio import Recorder, peak_level
 from .cleanup import Cleaner
-from .config import (APP, DELIVERY, HISTORY, KEEP_AUDIO, MAX_SECONDS, RUNTIME, SILENT_PEAK, SOCK,
-                     SETTING_PROBLEMS, WHISPER_MODEL, autostop_enabled, default_mode, in_use, log, preview_enabled,
-                     private_dir, tech_enabled)
+from .config import (
+    APP,
+    DELIVERY,
+    KEEP_AUDIO,
+    MAX_SECONDS,
+    RUNTIME,
+    SETTING_PROBLEMS,
+    SILENT_PEAK,
+    SOCK,
+    WHISPER_MODEL,
+    autostop_enabled,
+    default_mode,
+    defaults,
+    in_use,
+    log,
+    preview_enabled,
+    private_dir,
+    tech_enabled,
+)
 from .deliver import deliver
+from .ipc import Status
 from .notify import Notifier, describe
 from .project import lexicon_files, project_context, resolve_project
 from .transcribe import Transcriber
@@ -83,7 +100,7 @@ class Daemon:
         self.lock = threading.RLock()
         self.notify = Notifier()          # for setting changes and "paste again"
         self.recording: Job | None = None
-        self.jobs: "queue.Queue[Job]" = queue.Queue()
+        self.jobs: queue.Queue[Job] = queue.Queue()
         self.pending = 0                  # finished recordings not yet delivered
         self.current: Job | None = None   # the one the worker is on
         self.stage = ""
@@ -103,15 +120,17 @@ class Daemon:
             autostop = autostop_enabled()
             wav = RUNTIME / f"{APP}-{int(time.time() * 1000)}-{job_id}.wav"
             on_pause = (lambda: self.stop(job_id)) if autostop else None
-            job = Job(job_id, mode, resolve_project(project), preview_enabled() if show_preview is None else show_preview,
-                      autostop, tech_enabled() if tech is None else tech, wav, Recorder(wav, on_pause))
+            job = Job(job_id, mode, resolve_project(project),
+                      preview_enabled() if show_preview is None else show_preview, autostop,
+                      tech_enabled() if tech is None else tech, wav, Recorder(wav, on_pause))
+            failure: str | None = None
             try:
                 job.recorder.start()
             except OSError as e:
                 failure = ("pw-record isn't installed. Install the pipewire package."
                            if isinstance(e, FileNotFoundError) else str(e))
             else:
-                failure, self.recording, earlier = None, job, self.pending
+                self.recording, earlier = job, self.pending
                 job.limit = threading.Timer(MAX_SECONDS, self.stop, (job_id,))
                 job.limit.daemon = True
                 job.limit.start()
@@ -124,7 +143,7 @@ class Daemon:
         return "recording"
 
     def _take(self, job_id: int | None, queue_it: bool) -> Job | None:
-        """Ends the recording as far as the state goes. job_id: only that one, for a timer or a pause that comes late."""
+        """Ends the recording as far as the state goes. job_id: only that one, for a late timer or pause."""
         with self.lock:
             job = self.recording
             if not job or (job_id is not None and job.id != job_id):
@@ -133,7 +152,8 @@ class Daemon:
             if queue_it:  # here, so recordings are worked on in the order they were made
                 self.pending += 1
                 self.jobs.put(job)
-        job.limit.cancel()
+        if job.limit:
+            job.limit.cancel()
         return job
 
     def stop(self, job_id: int | None = None) -> str:
@@ -225,10 +245,11 @@ class Daemon:
             job.notify("no-speech", "Speak a little closer to the mic, or check it with: dictate doctor --mic")
             return
         # From here on there are words, so the history gets its row whatever fails.
-        row = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "project": str(project or ""), "mode": job.mode, "tech": tech,
-               "audio_s": round(job.duration, 2), "stt_s": round(t1 - t0, 2), "cleanup_s": None,
-               "whisper": WHISPER_MODEL, "claude": None, "raw": raw, "cleaned": None, "final": None, "warning": None,
-               "delivery": None, "error": None}
+        row: history.Row = {
+            "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "project": str(project or ""), "mode": job.mode, "tech": tech,
+            "audio_s": round(job.duration, 2), "stt_s": round(t1 - t0, 2), "cleanup_s": None,
+            "whisper": WHISPER_MODEL, "claude": None, "raw": raw, "cleaned": None, "final": None, "warning": None,
+            "delivery": None, "error": None}
         failure = None
         try:
             self._tidy(job, row, context, line)
@@ -241,7 +262,7 @@ class Daemon:
             where = "What you said is in the history" if kept else f"What you said: {raw}"
             raise RuntimeError(f"{str(failure).rstrip('.')}. {where}") from failure
 
-    def _tidy(self, job: Job, row: dict, context: str, line: str) -> None:
+    def _tidy(self, job: Job, row: history.Row, context: str, line: str) -> None:
         """Has Claude turn the words into the prompt, and notes the result in the row."""
         if job.mode != "raw":
             self.stage = "cleaning"
@@ -253,9 +274,9 @@ class Daemon:
         log(f"job {job.id}: stt {row['stt_s']}s, cleanup {row['cleanup_s']}s ({row['claude']}"
             f"{', tech' if row['tech'] else ''}), project={row['project'] or None}")
 
-    def _hand_over(self, job: Job, row: dict) -> None:
+    def _hand_over(self, job: Job, row: history.Row) -> None:
         """Shows the text if you review first, and puts it in your window."""
-        text, warning, how = row["cleaned"], row["warning"], DELIVERY
+        text, warning, how = row["cleaned"] or "", row["warning"], DELIVERY
         if not text.strip():
             job.notify("nothing", "Only filler words, so there is nothing to paste.")
             return
@@ -263,12 +284,12 @@ class Daemon:
             self.stage = "reviewing"
             job.notify("review", "Edit if needed, then OK to paste.")
             try:
-                text = review(row["raw"], text, warning)
+                text = review(row["raw"], text, warning) or ""
             except NoPreview as e:  # text you have not seen is never pasted
                 how, warning = "clipboard", f"No preview: {e}. The text is on the clipboard, not pasted."
             else:
                 warning = None  # you saw it in the preview
-            if not text or not text.strip():
+            if not text.strip():
                 job.notify("cancelled", "Discarded in the preview.")
                 return
         row["final"] = self.last_text = text
@@ -298,23 +319,26 @@ class Daemon:
 
     # ------------------------------------------------------------ interface
 
-    def status(self, settings: bool = False) -> dict:
+    def status(self, settings: bool = False) -> Status:
         """What the tray shows. settings: also those the service runs with, for doctor."""
         with self.lock:
             rec, job, pending, stage = self.recording, self.recording or self.current, self.pending, self.stage
-        mode, preview, autostop, tech = default_mode(), preview_enabled(), autostop_enabled(), tech_enabled()
+        now = defaults()
         project = resolve_project()
         shown = job.project if job else project
-        return {
+        answer: Status = {
             "state": "recording" if rec else "processing" if pending else "idle",
             "stage_text": STAGE_TEXT.get(stage, ""), "pending": pending,
-            "mode": job.mode if job else mode, "preview": job.show_preview if job else preview,
-            "autostop": rec.autostop if rec else autostop, "tech": job.tech if job else tech,
-            "defaults": {"mode": mode, "preview": preview, "autostop": autostop, "tech": tech},
+            "mode": job.mode if job else now["mode"], "preview": job.show_preview if job else now["preview"],
+            "autostop": rec.autostop if rec else now["autostop"],
+            "tech": job.tech if job else now["tech"],
+            "defaults": now,
             "project": str(shown or ""), "lexicon": bool(lexicon_files(shown)), "can_scan": project is not None,
             "seconds": round(rec.recorder.seconds) if rec else 0, "whisper": WHISPER_MODEL,
-            **({"settings": in_use()} if settings else {}),
         }
+        if settings:
+            answer["settings"] = in_use()
+        return answer
 
     def handle(self, req: dict) -> str:
         """Answers one request from a command or the tray."""
@@ -322,7 +346,8 @@ class Daemon:
         if cmd in ("toggle", "start"):
             if cmd == "toggle" and self.recording:
                 return self.stop()
-            return self.start(req.get("mode") or default_mode(), req.get("project"), req.get("preview"), req.get("tech"))
+            return self.start(req.get("mode") or default_mode(), req.get("project"), req.get("preview"),
+                              req.get("tech"))
         if cmd == "stop":
             return self.stop()
         if cmd == "cancel":
@@ -363,7 +388,13 @@ class Daemon:
         log(f"listening on {SOCK}")
         for problem in SETTING_PROBLEMS:
             log(problem)
-        signal.signal(signal.SIGTERM, lambda *_: (SOCK.unlink(missing_ok=True), self.sweep(), sys.exit(0)))
+
+        def end(*_: object) -> None:
+            SOCK.unlink(missing_ok=True)
+            self.sweep()
+            sys.exit(0)
+
+        signal.signal(signal.SIGTERM, end)
         while True:
             conn, _ = srv.accept()
             threading.Thread(target=self._answer, args=(conn,), daemon=True).start()

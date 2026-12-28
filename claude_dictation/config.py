@@ -6,7 +6,10 @@ import os
 import re
 import sys
 import time
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
+from typing import TypedDict
 
 APP = "dictate"
 DESKTOP_ID = "claude-dictation"  # the installer's .desktop file; groups notifications in KDE
@@ -180,28 +183,49 @@ def _write(name: str, value: str) -> None:
     (STATE_DIR / name).write_text(value + "\n")
 
 
-def _switch(name: str, value: str, current: bool) -> bool:
-    on = (not current) if value == "toggle" else value == "on"
-    _write(name, "on" if on else "off")
-    return on
-
-
 def preview_enabled() -> bool:
     v = _read("preview")
     return CONFIRM if v is None else v != "off"
 
 
-def set_preview(value: str) -> bool:
-    return _switch("preview", value, preview_enabled())
-
-
 def autostop_enabled() -> bool:
-    v = _read("autostop")
-    return AUTOSTOP_SECONDS > 0 and (v is None or v != "off")
+    return AUTOSTOP_SECONDS > 0 and _read("autostop") != "off"
 
 
-def set_autostop(value: str) -> bool:
-    return _switch("autostop", value, autostop_enabled()) and autostop_enabled()
+def tech_enabled() -> bool:
+    return _read("tech") == "on"
+
+
+@dataclass(frozen=True)
+class Switch:
+    """A setting you turn on and off. The command, the tray, and the service's status all follow SWITCHES."""
+    name: str
+    label: str  # in the tray's menu
+    enabled: Callable[[], bool]
+    on_text: str
+    off_text: str
+
+    def set(self, value: str) -> str:
+        """Takes on, off or toggle, and returns what to tell the user."""
+        _write(self.name, "on" if value == "on" or (value == "toggle" and not self.enabled()) else "off")
+        return self.text()
+
+    def text(self) -> str:
+        """What the switch does as it is now."""
+        return self.on_text if self.enabled() else self.off_text
+
+
+SWITCHES = {s.name: s for s in (
+    Switch("preview", "Show preview before pasting", preview_enabled,
+           "Preview on: you review each dictation.", "Preview off: dictations paste directly."),
+    Switch("autostop", "Stop automatically after a pause", autostop_enabled,
+           f"Auto-stop on: recording ends after a {AUTOSTOP_SECONDS:g} s pause.",
+           "Auto-stop off: press the hotkey to stop." if AUTOSTOP_SECONDS else
+           "Auto-stop off: DICTATE_AUTOSTOP_SECONDS is 0."),
+    Switch("tech", "Technical wording (use the project's terms)", tech_enabled,
+           "Technical wording on: plain descriptions become the project's terms.",
+           "Technical wording off: your words are kept as you said them."),
+)}
 
 
 def default_mode() -> str:
@@ -215,9 +239,14 @@ def set_mode(value: str) -> str:
     return m
 
 
-def tech_enabled() -> bool:
-    return _read("tech") == "on"
+class Defaults(TypedDict):
+    """What the next dictation gets, unless it is started with something else. One key for each switch, and the mode."""
+    mode: str
+    preview: bool
+    autostop: bool
+    tech: bool
 
 
-def set_tech(value: str) -> bool:
-    return _switch("tech", value, tech_enabled())
+def defaults() -> Defaults:
+    return {"mode": default_mode(), "preview": preview_enabled(), "autostop": autostop_enabled(),
+            "tech": tech_enabled()}

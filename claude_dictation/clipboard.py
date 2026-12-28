@@ -25,19 +25,19 @@ def md_to_html(md: str) -> str:
     """The small Markdown subset the cleanup produces: paragraphs, (nested) - and 1. lists, **bold**, `code`."""
     out = ['<meta charset="utf-8">']
     for block in re.split(r"\n\s*\n", md.strip()):
-        lines = [l for l in block.split("\n") if l.strip()]
+        lines = [line for line in block.split("\n") if line.strip()]
         if not lines:
             continue
         if not _ITEM_RE.match(lines[0]):
-            out.append("<p>" + "<br>".join(_inline_html(l.strip()) for l in lines) + "</p>")
+            out.append("<p>" + "<br>".join(_inline_html(line.strip()) for line in lines) + "</p>")
             continue
         items: list[list] = []
-        for l in lines:
-            m = _ITEM_RE.match(l)
+        for line in lines:
+            m = _ITEM_RE.match(line)
             if m:
                 items.append([len(m.group(1).expandtabs(4)), "ol" if m.group(2)[0].isdigit() else "ul", m.group(3)])
             else:
-                items[-1][2] += " " + l.strip()
+                items[-1][2] += " " + line.strip()
         stack: list[tuple[int, str]] = []
         for indent, tag, text in items:
             if stack and indent > stack[-1][0]:
@@ -84,7 +84,7 @@ def _offer(helper: str, text: str) -> bool:
     try:
         proc = subprocess.Popen([helper], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
                                 stderr=subprocess.DEVNULL, start_new_session=True)  # keeps serving after we return
-        with proc.stdin as pipe:
+        with proc.stdin as pipe:  # type: ignore[union-attr]  # there is one, as we asked for a pipe
             pipe.write(b"".join(mime.encode() + b"\0" + data + b"\0" for mime, data in parts))
     except OSError as e:
         log(f"wl-copy-multi failed: {e}")

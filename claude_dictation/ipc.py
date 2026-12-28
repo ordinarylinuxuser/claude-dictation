@@ -4,13 +4,32 @@ from __future__ import annotations
 import json
 import socket
 import sys
+from typing import NotRequired, TypedDict
 
-from .config import APP, SOCK
+from .config import APP, SOCK, Defaults
 from .notify import Notifier
 
 
 class Slow(Exception):
     """The service runs, and has not answered in time. What was asked may still happen."""
+
+
+class Status(TypedDict):
+    """What the service says about itself. The switches and the mode are those of the dictation at hand, if any."""
+    state: str  # idle, recording or processing
+    stage_text: str
+    pending: int
+    mode: str
+    preview: bool
+    autostop: bool
+    tech: bool
+    defaults: Defaults
+    project: str
+    lexicon: bool
+    can_scan: bool
+    seconds: int
+    whisper: str
+    settings: NotRequired[dict[str, str]]  # only when asked for
 
 
 def request(req: dict, timeout: float = 10) -> str | None:
@@ -27,7 +46,7 @@ def request(req: dict, timeout: float = 10) -> str | None:
         return None
 
 
-def status(settings: bool = False) -> dict | None:
+def status(settings: bool = False) -> Status | None:
     """The service's state, or None if there is no answer."""
     try:
         return json.loads(request({"cmd": "status", "settings": settings}, timeout=2) or "null")
@@ -46,7 +65,7 @@ def notice(state: str, body: str) -> None:
 
 
 def send(req: dict) -> int:
-    """For CLI commands: prints the reply. Returns 1 when it did not work, and says why where a shortcut's user sees it."""
+    """For CLI commands: prints the reply. Returns 1 when it failed, and shows why, as a shortcut prints nowhere."""
     try:
         reply = request(req)
     except Slow:
