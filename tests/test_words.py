@@ -76,6 +76,32 @@ class Names(Folder):
         self.assertIn("cube control", contexts[1])
         self.assertIn("Freeorbit", contexts[0])
 
+    def test_claude_is_not_told_what_a_name_is(self):  # DIC-08.4
+        for line, sent in (('- `orbitd`: the main daemon (often heard as "orbit D", "orbited")',
+                            '- `orbitd`: often heard as "orbit D", "orbited"'),
+                           ("- `validateSession`: auth helper in `src/auth/session.ts`",
+                            "- `validateSession`: `src/auth/session.ts`"),
+                           ("- FreeOrbit: sibling project, one word, capital F", "- FreeOrbit: one word, capital F"),
+                           ('* `pnpm` — heard as "P N P M", never "npm"', '* `pnpm`: heard as "P N P M", never "npm"'),
+                           ("1. kubectl - the cluster tool", "1. kubectl"), ("- `a::b`", "- `a::b`"),
+                           ("# Names", "# Names")):
+            with self.subTest(line):
+                self.assertEqual(project.spellings(line), sent)
+        self.write(".claude/dictation.md", "- `orbitd`: the main daemon\n")
+        context, terms = project.project_context(self.root)
+        self.assertNotIn("main daemon", context)
+        self.assertEqual(terms, ["atlas", "orbitd"])
+
+    def test_a_comment_or_the_example_adds_no_name(self):  # DIC-08.4
+        project.glossary_path()
+        project.lexicon_path()
+        context, terms = project.project_context(self.root, tech=True)
+        self.assertEqual(terms, ["atlas"])
+        for example in ("kubectl", "OrderService"):
+            self.assertNotIn(example, context)
+        self.write(".claude/dictation.md", "<!-- - `sample`: x\n-->\n- `orbitd`: the daemon\n<!-- `more` -->")
+        self.assertEqual(project.project_context(self.root)[1], ["atlas", "orbitd"])
+
     def test_the_file_is_made_when_there_is_none(self):  # DIC-08.5
         path = project.glossary_path()
         self.assertEqual(path, self.root / ".claude" / "dictation.md")
@@ -236,6 +262,11 @@ class Scan(Folder):
         self.scan("--replace")
         self.assertNotEqual(mine.read_text(), before)
         self.assertEqual(mine.with_name("dictation-lexicon.md.bak").read_text(), before)
+
+    def test_the_example_does_not_count_as_mine(self):  # DIC-11.1
+        path = project.lexicon_path()
+        self.assertIn(f"{path}. Review it", self.scan()[1])
+        self.assertIn("the lamp", path.read_text())
 
     def test_says_when_it_was_cut_off_or_failed(self):  # DIC-11.5
         self.assertIn("cut off", self.scan(cut_off=True)[1])

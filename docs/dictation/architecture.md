@@ -55,6 +55,7 @@ Two kinds, each with one owner, `config.py`.
 
 - **A project's files** go through one reader and one writer in `project.py`. They follow no link out of the project or to a secret file, and a file that cannot be read is passed over.
 - **Hearing.** Whisper runs here, with the glossary's names as a hint.
+- **Names.** Claude gets each glossary name with how it sounds or is written, and not what it is. Told what a name means, it put the name in where nobody said it.
 - **Tidying.** One request to Claude per dictation. The prompt says to rewrite, and never to answer.
 - **Structure mode.** Claude returns JSON of a fixed shape, and our code lays it out. So the layout does not depend on the model.
 - **Claude.** What the tidying and the lexicon scan share, such as the key and the client, is in `claude.py`.

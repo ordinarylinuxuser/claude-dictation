@@ -1,8 +1,7 @@
 # Technical lexicon
-<!-- Used when technical wording is on (`dictate tech on`): your everyday words become this
-     project's technical terms. Copy to <project>/.claude/dictation-lexicon.md, or draft one
-     from the code with `dictate lexicon scan`. Edit freely: it's plain Markdown, sent as is.
-     `Backticked` names also become Whisper vocabulary hints. -->
+<!-- Used when technical wording is on (`dictate tech on`): your everyday words become this project's technical
+     terms. Write your own here, or draft them from the code with `dictate lexicon scan`. `Backticked` names also
+     help Whisper. Nothing inside a comment like this one is used. For example:
 
 ## Stack
 - Python 3.12 with FastAPI, PostgreSQL via SQLAlchemy, React front end
@@ -18,3 +17,5 @@
 
 ## Domain terms
 - fulfilment: shipping an order once it's paid; "sending it out" means this
+-->
+
