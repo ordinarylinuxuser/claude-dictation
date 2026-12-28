@@ -74,7 +74,7 @@ Measured on this VM: 11 s clip, warm model, `beam_size=1`, int8, 8 threads:
 ### Project context
 
 - **Which project:** a Claude Code `SessionStart` + `UserPromptSubmit` hook ([config/claude-hooks.json](config/claude-hooks.json)) writes the project directory of the session you last used to `~/.local/state/dictate/current-project.json`. The hotkey process has no useful working directory, and this follows you as you switch sessions. The hook prints nothing, which matters because hook output would become Claude context. Override with `dictate toggle -p DIR`.
-- **What gets sent:** project name, git branch, `.claude/dictation.md` (or `.dictation-glossary.md`) up to 6 KB, `CLAUDE.md` up to 8 KB, top-level file names, and an optional personal `~/.config/dictate/glossary.md`.
+- **What gets sent:** the project's name (not where it is), git branch, `.claude/dictation.md` (or `.dictation-glossary.md`) up to 6 KB, `CLAUDE.md` up to 8 KB, top-level file names, and an optional personal `~/.config/dictate/glossary.md`.
 - Glossary terms are also passed to Whisper as `initial_prompt`, so names are recognised correctly in the first place, not only fixed afterwards. Template: [examples/dictation.md](examples/dictation.md).
 
 ### Technical wording (optional layer)
@@ -139,11 +139,11 @@ If your VM runs under libvirt/virt-manager and you view it through virt-viewer o
 ### 2. VM: check the mic
 
 ```bash
-pw-record --rate 16000 --channels 1 /tmp/mic-test.wav
+pw-record --rate 16000 --channels 1 "$XDG_RUNTIME_DIR/mic-test.wav"
 ```
-Speak, stop with Ctrl+C, then play it back:
+Speak, stop with Ctrl+C, then play it back and delete it:
 ```bash
-pw-play /tmp/mic-test.wav
+pw-play "$XDG_RUNTIME_DIR/mic-test.wav"; rm "$XDG_RUNTIME_DIR/mic-test.wav"
 ```
 Or run `/voice` in the Claude Code CLI and hold Space. If the level is low, raise "Built-in Audio" input in the VM's audio applet.
 

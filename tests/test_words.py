@@ -1,6 +1,7 @@
 """What Whisper and Claude are given: modes, the glossary, the project, technical wording, and the lexicon scan."""
 import io
 import json
+import os
 import subprocess
 import time
 import unittest
@@ -112,6 +113,85 @@ class Project(Folder):
             self.assertIn("Use tabs.", shown)
 
 
+class HostileProject(Folder):
+    """What a project's author can put in it (the threat model's second attacker)."""
+
+    def test_links_that_lead_out_or_to_a_secret_are_not_sent(self):  # DIC-09.5
+        outside = self.root.parent / "outside.md"
+        outside.write_text("HIDDEN")
+        self.write(".env", "HIDDEN")
+        for rel in ("CLAUDE.md", ".claude/dictation.md", ".dictation-glossary.md", ".claude/dictation-lexicon.md"):
+            for target in (outside, self.root / ".env"):
+                with self.subTest(rel=rel, target=target.name):
+                    (self.root / rel).unlink(missing_ok=True)
+                    (self.root / rel).symlink_to(target)
+                    self.assertNotIn("HIDDEN", str(project.project_context(self.root, tech=True)))
+        (self.root / "CLAUDE.md").unlink()
+        self.write("AGENTS.md", "Use tabs.")
+        (self.root / "CLAUDE.md").symlink_to("AGENTS.md")  # a link inside the project is fine
+        self.assertIn("Use tabs.", project.project_context(self.root)[0])
+
+    def test_my_own_glossary_may_be_a_link(self):  # DIC-08.2
+        mine = self.root.parent / "dotfiles.md"
+        mine.write_text("- Freeorbit: mine\n")
+        (config.CONFIG_DIR / "glossary.md").symlink_to(mine)
+        self.assertIn("Freeorbit", project.project_context(None)[1])
+
+    def test_a_scan_writes_only_in_the_project(self):  # DIC-11.3
+        victim = self.root.parent / "victim"
+        victim.write_text("mine")
+        self.write(".claude/dictation-lexicon.md", "# Mine\n- words I wrote by hand over the years, and more of them")
+        (self.root / ".claude/dictation-lexicon.draft.md").symlink_to(victim)
+        with mock.patch.object(lexicon, "draft", return_value=("- new", {"model": "m"})):
+            lexicon.scan(self.root)
+            self.assertEqual(victim.read_text(), "mine")
+            other = self.root.parent / "other"
+            (other / "real").mkdir(parents=True)
+            (other / ".claude").symlink_to(self.root.parent)
+            with self.assertRaises(PermissionError):
+                lexicon.scan(other)
+        self.assertFalse((self.root.parent / "dictation-lexicon.md").exists())
+
+    def test_a_file_that_cannot_be_read_costs_nothing(self):  # DIC-12.4
+        self.write("CLAUDE.md", "x").chmod(0)
+        self.write(".claude/dictation.md", "- `orbitd`: x\n").chmod(0)
+        (self.root / ".git").mkdir()
+        (self.root / ".git" / "HEAD").write_bytes(b"\xff\xfe")
+        with Service() as s:
+            self.hook(self.root)
+            s.say("still here")
+            self.assertEqual(s.clipboard.read_text(), "still here")
+
+    def test_only_the_projects_name_is_sent(self):  # DIC-09.5
+        self.assertNotIn(str(self.root.parent), project.project_context(self.root)[0])
+
+    def test_a_scan_runs_nothing_the_project_names(self):
+        ran = self.root.parent / "ran"
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        hook = self.write("hook.sh", f"#!/bin/sh\ntouch '{ran}'\n")
+        hook.chmod(0o755)
+        subprocess.run(["git", "-C", str(self.root), "config", "core.fsmonitor", str(hook)], check=True)
+        self.assertIn("hook.sh", lexicon.list_files(self.root))
+        self.assertFalse(ran.exists())
+
+    def test_nothing_acts_on_the_terminal(self):
+        self.write("CLAUDE.md", "a\x1b[2Jb")
+        self.write(".claude/dictation-lexicon.md", "a\x1b[2Jb")
+        for command in (["context"], ["lexicon", "show"]):
+            self.assertNotIn("\x1b", sandbox.output(cli.main, command)[1])
+
+
+class NamedFolder(Folder):
+    def test_a_relative_folder_and_a_typo(self):  # DIC-09.2
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.root)
+        with mock.patch.object(cli.ipc, "send", return_value=0) as sent:
+            cli.main(["toggle", "-p", "."])
+        self.assertEqual(sent.call_args.args[0]["project"], str(self.root))
+        with self.assertRaises(SystemExit):
+            sandbox.output(cli.main, ["context", "-p", "no-such-folder"])
+
+
 class TechnicalWording(Folder):
     def test_when_the_lexicon_goes_along(self):  # DIC-10.4, DIC-10.5
         self.write(".claude/dictation-lexicon.md", "- the lamp (`lamp.py`)")
@@ -162,6 +242,15 @@ class Scan(Folder):
         code, text = self.scan(draft=RuntimeError("no connection"))
         self.assertEqual(code, 1)
         self.assertIn("Lexicon scan failed: no connection", text)
+
+    def test_passwords_in_manifests(self):  # DIC-11.2
+        for line in ("DATABASE_URL: postgres://app:HIDDEN@db/app", "<password>HIDDEN</password>", "ENV DB_PASSWORD HIDDEN",
+                     "password 'HIDDEN'", "--extra-index-url https://user:HIDDEN@host/", "POSTGRES_PASS=HIDDEN",
+                     "api-key: HIDDEN", '"npmToken": "HIDDEN"', "  - API_KEY=HIDDEN", "PRIVATE_KEY = HIDDEN"):
+            with self.subTest(line):
+                self.assertNotIn("HIDDEN", lexicon.without_secrets(f"a: 1\n{line}\nb: 2"))
+        for line in ("image: postgres:16", '"react": "^19.0"', "see https://example.com/a", "COPY . /app"):
+            self.assertEqual(lexicon.without_secrets(line), line)
 
     def test_nothing_private_is_in_what_is_sent(self):  # DIC-11.2
         outside = self.root.parent / "outside.md"

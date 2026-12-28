@@ -34,6 +34,9 @@ class SettingsFile(unittest.TestCase):
             ("#DICTATE_SOURCE=x", "repr(config.SOURCE)", "''", "a line that is off"),
             ("DICTATE_MAX_SECONDS=abc", "config.MAX_SECONDS, len(config.SETTING_PROBLEMS)", "180 1", "not a number"),
             ("DICTATE_BEAM=nan", "config.WHISPER_BEAM", "1", "not a usable number"),
+            ("DICTATE_HISTORY=true", "config.HISTORY, config.SETTING_PROBLEMS", "True []", "another word for on"),
+            ("DICTATE_CONFIRM=off", "config.CONFIRM", "False", "another word for off"),
+            ("DICTATE_HISTORY=maybe", "config.HISTORY, len(config.SETTING_PROBLEMS)", "True 1", "neither on nor off"),
             ("DICTATE_FOCUS=maybe", "config.FOCUS, len(config.SETTING_PROBLEMS)", "restore 1", "not a choice"),
         ):
             with self.subTest(why):
@@ -87,6 +90,27 @@ class Doctor(unittest.TestCase):
         self.assertIn("[ok ] the service uses your current settings", self.run_doctor(status={"settings": now})[1])
         self.assertIn("still uses older settings (SOURCE)",
                       self.run_doctor(status={"settings": {**now, "SOURCE": "old"}})[1])
+
+    def test_no_setting_is_left_out(self):  # DIC-23.3
+        for line in ("DICTATE_BEAM=5", "DICTATE_CONFIRM=0", "DICTATE_PROJECT=/x", "DICTATE_WHISPER_THREADS=2"):
+            name = line.split("=")[0].removeprefix("DICTATE_")
+            self.assertEqual(fresh(f"print(config.in_use()['{name}'])", line + "\n"), line.split("=")[1])
+        self.assertNotIn("sk-1", fresh("from claude_dictation import cleanup; print(cleanup.api_key() == 'sk-1', "
+                                       "config.in_use())", "DICTATE_ANTHROPIC_API_KEY=sk-1\n"))
+
+    def test_runs_no_code_from_the_folder_it_is_used_in(self):
+        folder = sandbox.ROOT / "hostile"
+        folder.mkdir(exist_ok=True)
+        (folder / "anthropic.py").write_text(f"open({str(folder / 'ran')!r}, 'w')")
+        python = config.VENV_PYTHON
+        python.parent.mkdir(parents=True, exist_ok=True)
+        python.symlink_to(sys.executable)
+        self.addCleanup(python.unlink)
+        before = os.getcwd()
+        self.addCleanup(os.chdir, before)
+        os.chdir(folder)
+        self.run_doctor()
+        self.assertFalse((folder / "ran").exists())
 
     def test_never_shows_the_key_and_names_a_file_others_can_read(self):  # DIC-23.4, DIC-22.2
         key = config.CONFIG_DIR / "anthropic_key"

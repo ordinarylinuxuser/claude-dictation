@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import threading
 
-from .config import (CLAUDE_MODEL, CONFIG_DIR, PROMPT_FILE, STRUCTURE_EFFORT, STRUCTURE_MODEL, TECH_EFFORT,
+from .config import (API_URL, CLAUDE_MODEL, CONFIG_DIR, PROMPT_FILE, STRUCTURE_EFFORT, STRUCTURE_MODEL, TECH_EFFORT,
                      TECH_MODEL, env, log)
 
 # Models that can be re-run on a substitute model by the API if their safety classifier declines.
@@ -106,7 +106,7 @@ class Cleaner:
         with self._lock:
             if self._client is None or key != self._key:  # a changed key file takes effect at once
                 kwargs = {"api_key": key} if key else {}
-                self._client = anthropic.Anthropic(timeout=20.0, max_retries=1, **kwargs)
+                self._client = anthropic.Anthropic(base_url=API_URL, timeout=20.0, max_retries=1, **kwargs)
                 self._key = key
             return self._client
 

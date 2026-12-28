@@ -48,10 +48,16 @@ def read_settings_file(path: Path) -> dict[str, str]:
 _FILE = read_settings_file(CONFIG_DIR / "env")
 
 
+_USED: dict[str, str] = {}  # each setting as it was read, for in_use()
+
+
 def env(name: str, default: str) -> str:
     """A DICTATE_* setting: a variable set for this command, else the settings file, else the default."""
-    name = f"DICTATE_{name}"
-    return _clean(os.environ[name]) if name in os.environ else _FILE.get(name, default)
+    full = f"DICTATE_{name}"
+    value = _clean(os.environ[full]) if full in os.environ else _FILE.get(full, default)
+    if name != "ANTHROPIC_API_KEY":
+        _USED[name] = value
+    return value
 
 
 def number(name: str, default: float) -> float:
@@ -76,11 +82,22 @@ def choice(name: str, default: str, *others: str) -> str:
     return default
 
 
+def switch(name: str, default: bool) -> bool:
+    """A setting that is on or off."""
+    value = env(name, "1" if default else "0").lower()
+    if value in ("1", "on", "true", "yes"):
+        return True
+    if value in ("0", "off", "false", "no"):
+        return False
+    SETTING_PROBLEMS.append(f"DICTATE_{name} should be 1 or 0, not {value!r}; using {int(default)}")
+    return default
+
+
 EFFORTS = ("low", "medium", "high", "xhigh", "max", "off")
 
 # Speech to text
 WHISPER_MODEL = env("WHISPER_MODEL", "small.en")       # or large-v3-turbo, distil-large-v3.5
-WHISPER_DEVICE = env("WHISPER_DEVICE", "cpu")
+WHISPER_DEVICE = choice("WHISPER_DEVICE", "cpu", "cuda", "auto")
 WHISPER_COMPUTE = env("WHISPER_COMPUTE", "int8")
 WHISPER_THREADS = int(number("WHISPER_THREADS", os.cpu_count() or 4))
 WHISPER_BEAM = max(1, int(number("BEAM", 1)))
@@ -94,6 +111,7 @@ SPEECH_LEVEL = number("SPEECH_LEVEL", 0.012)           # RMS above this counts a
 SILENT_PEAK = 0.0005                                   # a whole recording below this is a dead mic
 
 # Cleanup
+API_URL = env("API_URL", "https://api.anthropic.com")  # not ANTHROPIC_BASE_URL: that is Claude Code's
 CLAUDE_MODEL = env("CLAUDE_MODEL", "claude-haiku-5-5")          # clean mode: fast and cheap
 # Structure mode reorganises what you said, which Haiku got wrong too often (repeating the lead as
 # bullets, adding things you never said). In a replay of 19 real dictations Sonnet 5.5 at high effort
@@ -112,25 +130,24 @@ SCAN_EFFORT = choice("SCAN_EFFORT", "high", *EFFORTS)
 DELIVERY = choice("DELIVERY", "paste", "type", "clipboard")
 PASTE_KEYS = choice("PASTE_KEYS", "auto", "ctrl+v", "ctrl+shift+v", "shift+insert")
 PASTE_KEYS_FALLBACK = choice("PASTE_KEYS_FALLBACK", "ctrl+shift+v", "ctrl+v", "shift+insert")  # auto without kdotool
-RICH_PASTE = env("RICH_PASTE", "1") == "1"             # also offer text/html: real lists and bold in editors
-RESTORE_CLIPBOARD = env("RESTORE_CLIPBOARD", "0") == "1"
+RICH_PASTE = switch("RICH_PASTE", True)                # also offer text/html: real lists and bold in editors
+RESTORE_CLIPBOARD = switch("RESTORE_CLIPBOARD", False)
 FOCUS = choice("FOCUS", "restore", "warn", "off")      # if you switched windows meanwhile
-CONFIRM = env("CONFIRM", "1") != "0"                   # preview default if `dictate preview` was never set
+CONFIRM = switch("CONFIRM", True)                      # preview default if `dictate preview` was never set
 
 # Feedback and records
 NOTIFY_LEVEL = choice("NOTIFY", "all", "results", "errors", "none")
-HISTORY = env("HISTORY", "1") == "1"
-KEEP_AUDIO = env("KEEP_AUDIO", "0") == "1"
+HISTORY = switch("HISTORY", True)
+KEEP_AUDIO = switch("KEEP_AUDIO", False)
 PROJECT_MAX_AGE_H = number("PROJECT_MAX_AGE_HOURS", 24)
 
 
-def in_use() -> dict[str, object]:
-    """The settings this program started with, so doctor can tell when the service has older ones."""
-    return {name: globals()[name] for name in (
-        "WHISPER_MODEL", "WHISPER_DEVICE", "WHISPER_COMPUTE", "LANGUAGE", "SOURCE", "MAX_SECONDS", "AUTOSTOP_SECONDS",
-        "SPEECH_LEVEL", "CLAUDE_MODEL", "STRUCTURE_MODEL", "STRUCTURE_EFFORT", "TECH_MODEL", "TECH_EFFORT", "DELIVERY",
-        "PASTE_KEYS", "PASTE_KEYS_FALLBACK", "RICH_PASTE", "RESTORE_CLIPBOARD", "FOCUS", "NOTIFY_LEVEL", "HISTORY",
-        "KEEP_AUDIO")}
+env("PROJECT", "")  # read again for each dictation, and noted here for in_use()
+
+
+def in_use() -> dict[str, str]:
+    """Every setting this program read, but the key, so doctor can tell when the service has older ones."""
+    return dict(_USED)
 
 
 def private_dir(path: Path) -> Path:
@@ -184,7 +201,7 @@ def autostop_enabled() -> bool:
 
 
 def set_autostop(value: str) -> bool:
-    return _switch("autostop", value, autostop_enabled())
+    return _switch("autostop", value, autostop_enabled()) and autostop_enabled()
 
 
 def default_mode() -> str:

@@ -27,9 +27,12 @@ A program already running as the user can do all that dictation can, so it is no
 | Boundary | What crosses | What must hold | Rules |
 | --- | --- | --- | --- |
 | This computer to Anthropic | Words, and the project's context | No audio. Only what `dictate context` shows, over TLS. Nothing in raw mode. | SEC-NET, SEC-MIN, SEC-CLAIM |
-| The project's files to the lexicon scan | Names, comments, and documents | No secret files, no password's value from a manifest, and nothing outside the project | SEC-PATH, SEC-MIN |
+| The project's files to each dictation, and to the lexicon scan | Names, comments, and documents | No secret files, no password's value from a manifest, and nothing outside the project | SEC-PATH, SEC-MIN |
 | Claude's answer to the window | Text | It is never sent for the user, and holds no control characters | SEC-INJECT |
 | A command to the service | One JSON request | Only the user can open the socket | SEC-PARSE |
+| The lexicon scan to the project's folder | The lexicon, its draft, and its backup | Nothing outside the project is written | SEC-PATH |
+| The service to the programs it starts | The dictated text | Read by nobody else. This does not hold yet, see Known gaps. | none yet |
+| PyPI and Hugging Face to this computer | The Python packages, and the speech model | Only what was meant to run. This does not hold yet, see Known gaps. | SEC-SUPPLY |
 | Our files on disk | Key, history, audio | Only the user can read them | SEC-SECRET, SEC-STORE |
 | The installer to Claude Code's settings | Two hooks | A backup first, and nothing else changed | SEC-FAIL |
 
@@ -37,4 +40,6 @@ A program already running as the user can do all that dictation can, so it is no
 
 - **A hostile project can steer the tidying.** Its `CLAUDE.md` goes along as context. The text is never sent for the user, so they read it before Claude does.
 - **The key is a file,** not in the desktop's secret store. The service has to read it with nobody there to unlock a store.
+- **Another user can see text in the process list.** The preview and the notifications get it as arguments of `kdialog` and `notify-send`, which any user on the computer can read while they run. In the ledger, for the owner to decide.
+- **Packages and the speech model are not pinned.** The installer takes the newest from PyPI, and Whisper's model comes from Hugging Face. In the ledger, for the owner to decide.
 - **The clipboard** can be read by other programs, and Plasma keeps a history of it. The text stays there after a paste unless `DICTATE_RESTORE_CLIPBOARD=1`.

@@ -74,6 +74,11 @@ def main(argv: list[str] | None = None) -> int:
                     help="lexicon scan: overwrite the existing lexicon (a .bak is kept) instead of writing a draft")
     ap.add_argument("--gui", action="store_true", help="lexicon scan: report with notifications, open the result")
     a = ap.parse_args(argv)
+    if a.project:  # here, as the service would take a relative folder from its own
+        folder = Path(a.project).expanduser().resolve()
+        if not folder.is_dir():
+            ap.error(f"there is no folder {folder}")
+        a.project = str(folder)
     if a.command in ("clean", "file", "serve") or (a.command == "lexicon" and a.arg == "scan"):
         _use_venv()
 
@@ -97,7 +102,8 @@ def main(argv: list[str] | None = None) -> int:
     if a.command == "autostop":
         return _switch_command(ap, a.arg, config.autostop_enabled, config.set_autostop,
                                f"Auto-stop on: recording ends after a {config.AUTOSTOP_SECONDS:g} s pause.",
-                               "Auto-stop off: press the hotkey to stop.")
+                               "Auto-stop off: press the hotkey to stop." if config.AUTOSTOP_SECONDS else
+                               "Auto-stop off: DICTATE_AUTOSTOP_SECONDS is 0.")
     if a.command == "tech":
         return _switch_command(ap, a.arg, config.tech_enabled, config.set_tech,
                                "Technical wording on: plain descriptions become the project's terms.",
@@ -115,13 +121,14 @@ def main(argv: list[str] | None = None) -> int:
         from .tray import run
         return run()
 
+    from .deliver import plain_text
     from .project import project_context, resolve_project
     project = resolve_project(a.project)
     tech = config.tech_enabled() if a.tech is None else a.tech
     context, terms = project_context(project, tech)
     if a.command == "context":
         print(f"# project: {project}\n# technical wording: {'on' if tech else 'off'}\n"
-              f"# whisper hints: {terms}\n\n{context}")
+              f"# whisper hints: {terms}\n\n{plain_text(context)}")
         return 0
     from .cleanup import Cleaner
     if a.command == "file":
@@ -134,14 +141,15 @@ def main(argv: list[str] | None = None) -> int:
     t0 = time.monotonic()
     cleaned, warning = Cleaner()(raw, context, a.mode or config.default_mode(), tech)
     print(f"cleanup {time.monotonic() - t0:.2f}s" + (f" — warning: {warning}" if warning else ""), file=sys.stderr)
-    print(cleaned)
+    print(plain_text(cleaned))
     return 0
 
 
 def _lexicon(ap, a) -> int:
     import subprocess
 
-    from .project import lexicon_files, lexicon_path, resolve_project
+    from .deliver import plain_text
+    from .project import lexicon_files, lexicon_path, read_head, resolve_project
     project = resolve_project(a.project)
     action = a.arg or "show"
     if action == "edit":
@@ -156,7 +164,8 @@ def _lexicon(ap, a) -> int:
             print(f"No lexicon for {project or 'this session (no project yet)'}. "
                   "Draft one with: dictate lexicon scan")
         for label, path in found:
-            print(f"# {label}: {path}\n{path.read_text()}")
+            text = read_head(project, label, 200_000) if label != "personal" else path.read_text(errors="replace")
+            print(f"# {label}: {path}\n{plain_text(text)}")
         return 0
     if action != "scan":
         ap.error("lexicon takes scan, edit or show")

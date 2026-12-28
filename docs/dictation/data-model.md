@@ -23,7 +23,9 @@ What dictation keeps, how it is shaped, and what removes it. There is no databas
 | `~/.local/state/dictate/mode`, `preview`, `autostop`, `tech` | One switch each | Until `--purge` |
 | `$XDG_RUNTIME_DIR/dictate.sock` | The service's socket | While the service runs |
 | `$XDG_RUNTIME_DIR/dictate-*.wav` | One recording | Until its dictation is done, or the service starts again |
-| `<project>/.claude/dictation.md`, `dictation-lexicon.md` | A project's names and terms | The project's own |
+| `$XDG_RUNTIME_DIR/dictate-icons/` | The tray's icons | Until the computer restarts |
+| `<project>/.claude/dictation.md`, or `.dictation-glossary.md` | A project's names | The project's own |
+| `<project>/.claude/dictation-lexicon.md` | A project's terms. A scan puts `.draft` or `.bak` files beside it. | The project's own |
 
 ## A history line
 

@@ -50,9 +50,9 @@ missing=()
 need() { command -v "$1" >/dev/null 2>&1 || missing+=("$2"); }
 need python3 python;          need pw-record pipewire;     need wl-copy wl-clipboard
 need notify-send libnotify;   need kdialog kdialog;        need ydotool ydotool
-need gcc gcc;                 need wayland-scanner wayland; need pkg-config pkgconf
+need gcc gcc;                 need make make;             need wayland-scanner wayland; need pkg-config pkgconf
 need xdg-open xdg-utils
-if $TRAY && ! python3 -c 'import gi; gi.require_version("AyatanaAppIndicator3", "0.1")' 2>/dev/null; then
+if $TRAY && ! python3 -I -c 'import gi; gi.require_version("AyatanaAppIndicator3", "0.1")' 2>/dev/null; then
   missing+=(python-gobject libayatana-appindicator)
 fi
 if [[ ! -e /usr/share/wayland-protocols/staging/ext-data-control/ext-data-control-v1.xml &&
@@ -123,7 +123,8 @@ EOF
 else
   note "Keeping existing $CONFIG/env"
 fi
-if [[ -s "$CONFIG/anthropic_key" || -n "${DICTATE_ANTHROPIC_API_KEY:-}" ]]; then
+have_key() { [[ -s "$CONFIG/anthropic_key" ]] || grep -qs '^DICTATE_ANTHROPIC_API_KEY=.' "$CONFIG/env"; }
+if have_key; then
   note "Anthropic API key already configured."
 elif $DRY; then
   note "would ask for an Anthropic API key"
@@ -132,7 +133,7 @@ elif [[ -t 0 ]]; then
   if [[ -n $key ]]; then (umask 077; printf '%s\n' "$key" >"$CONFIG/anthropic_key"); chmod 600 "$CONFIG/anthropic_key"; note "Saved."; fi
   unset key
 fi
-[[ -s "$CONFIG/anthropic_key" ]] || $DRY || note "No API key yet: dictations will paste the raw transcript. Add one later with:
+have_key || $DRY || note "No API key yet: dictations will paste the raw transcript. Add one later with:
       install -Dm600 /dev/stdin $CONFIG/anthropic_key"
 
 step "Desktop entry"
@@ -174,7 +175,9 @@ entry = {"hooks": [{"type": "command", "command": "$HOME/.local/bin/dictate hook
 for ev in ("SessionStart", "UserPromptSubmit"):
     s.setdefault("hooks", {}).setdefault(ev, []).append(entry)
 new = p.with_name(p.name + ".dictate-new")  # written whole, then swapped in
-new.write_text(json.dumps(s, indent=2, ensure_ascii=False) + "\n")
+new.unlink(missing_ok=True)
+with open(os.open(new, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:  # it may hold a token
+    f.write(json.dumps(s, indent=2, ensure_ascii=False) + "\n")
 if p.exists():
     shutil.copymode(p, new)
 os.replace(new, p)

@@ -20,7 +20,7 @@ for arg in "$@"; do
   case "$arg" in
     --dry-run) DRY=true ;;
     --purge) PURGE=true ;;
-    -h|--help) sed -n '2,7p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,6p' "$0"; exit 0 ;;
     *) echo "unknown option: $arg (see --help)" >&2; exit 2 ;;
   esac
 done
@@ -28,9 +28,14 @@ done
 step() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 note() { printf '    %s\n' "$*"; }
 run() { if $DRY; then printf '    would run:'; printf ' %q' "$@"; echo; else "$@"; fi; }
-# remove_dir PATH: refuses anything that isn't one of ours under $HOME
+# remove_dir PATH: refuses anything that isn't one of ours under $HOME, and says so
+LEFT=false
 remove_dir() {
-  [[ -n $HOME && $1 == "$HOME"/* && $1 == */dictate && -d $1 ]] || return 0
+  [[ -e $1 || -L $1 ]] || return 0
+  if [[ -z $HOME || $1 != "$HOME"/* || $1 != */dictate || -L $1 || ! -d $1 ]]; then
+    note "NOT deleted: $1 is a link, or not in your home folder. Look at it, and delete it yourself."; LEFT=true
+    return 0
+  fi
   run rm -rf -- "$1"
 }
 
@@ -47,7 +52,9 @@ note "Leaving ydotool.service running (other tools may use it)."
 step "Command and Python environment"
 if [[ -L "$BIN" && "$(readlink "$BIN")" == "$REPO/dictate.py" ]]; then run rm -f -- "$BIN"; fi
 remove_dir "$DATA"
-[[ -d "$REPO/clip" ]] && run make --no-print-directory -C "$REPO/clip" clean
+if [[ -d "$REPO/clip" ]]; then
+  run make --no-print-directory -C "$REPO/clip" clean || note "The clipboard helper's build files are still in $REPO/clip."
+fi
 
 step "Claude Code hooks"
 if [[ -e "$SETTINGS" ]] && grep -q 'dictate hook' "$SETTINGS"; then
@@ -76,7 +83,9 @@ for ev in list(hooks):
 if not hooks:
     s.pop("hooks", None)
 new = p.with_name(p.name + ".dictate-new")  # written whole, then swapped in
-new.write_text(json.dumps(s, indent=2, ensure_ascii=False) + "\n")
+new.unlink(missing_ok=True)
+with open(os.open(new, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:  # it may hold a token
+    f.write(json.dumps(s, indent=2, ensure_ascii=False) + "\n")
 shutil.copymode(p, new)
 os.replace(new, p)
 EOF
@@ -117,3 +126,4 @@ fi
 
 echo
 echo "Claude Dictation is uninstalled. The repository itself is untouched."
+if $LEFT; then echo "Some folders were NOT deleted; they are named above." >&2; exit 1; fi
