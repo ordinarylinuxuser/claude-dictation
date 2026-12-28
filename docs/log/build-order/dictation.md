@@ -21,7 +21,7 @@ The prompt and the models did not change in this chunk.
 Built 2026-12-28, #9. The tests use stand-ins for the desktop, so these lines wait for the owner to look at them:
 
 - DIC-15.1: lists, numbering, bold, and code show as such in the Claude desktop app.
-- DIC-18.2, DIC-18.4, and DIC-18.5: what the tray's menu does, and that hiding the icon leaves dictation working.
+- DIC-18.1: the icon looks right in your panel. A test clicks through its menu.
 
 ### CH-06
 

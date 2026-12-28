@@ -29,6 +29,7 @@ class OneKey(unittest.TestCase):
         with Service() as s, mock.patch.object(daemon, "SHORTEST", 60):
             s.record()
             self.assertEqual(s.do("stop"), "too short")
+            s.wait()
             self.assertEqual(s.titles()[-1], "Too short")
             self.assertEqual(audio_left(), [])
 

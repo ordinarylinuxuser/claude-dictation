@@ -187,10 +187,10 @@ Choose other keys at install time, for example `DICTATE_KEY_TOGGLE="Meta+Num+Ins
 **How a dictation flows:**
 - **Auto-stop.** The recording ends by itself after a 1.5 s pause once you've started talking, so one key press is enough. Switch it with `dictate autostop off`, or from the tray. Change the pause with `DICTATE_AUTOSTOP_SECONDS`.
 - **Keep going.** You can start the next dictation while the last one is still being transcribed or tidied up. They're processed in order, each with its own notification.
-- **The right window.** The text goes to the window that was focused when the recording stopped. If you've clicked elsewhere meanwhile, it switches back briefly to paste, then returns you to where you were. `DICTATE_FOCUS=warn` puts it on the clipboard instead, and `off` pastes wherever you are.
+- **The right window.** The text goes to the window that was focused when the recording stopped. If you've clicked elsewhere meanwhile, it switches back briefly to paste, then returns you to where you were. `DICTATE_FOCUS=warn` puts it on the clipboard instead, and `off` pastes wherever you are. When `kdotool` can't say which window is in front, the text goes to the clipboard.
 - **Dead mic.** A recording of pure digital silence gets a "Microphone is silent" notice that points at the audio routing, instead of a vague "no speech".
 - **Paste again.** `dictate repaste`, Meta+Alt+V or the tray paste the last dictation into the focused window, for when it landed in the wrong place.
-- **Faster cleanup.** The connection to the API opens while you're still talking and is reused, which saves about half a second per dictation.
+- **Faster cleanup.** The connection to the API opens while Whisper works, so tidying does not wait for it.
 
 **Tray icon.** A disc showing the mode's initial (C, S or R) and the state:
 

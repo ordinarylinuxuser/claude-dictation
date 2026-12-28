@@ -12,6 +12,12 @@ class Transcriber:
     """Holds the Whisper model; load once (about 1 s) and reuse."""
 
     def __init__(self) -> None:
+        self.model = None
+
+    def load(self) -> None:
+        """Loads the model, if it is not loaded yet."""
+        if self.model:
+            return
         from faster_whisper import WhisperModel
 
         t = time.monotonic()
@@ -20,6 +26,7 @@ class Transcriber:
         log(f"loaded Whisper {WHISPER_MODEL} ({WHISPER_DEVICE}/{WHISPER_COMPUTE}) in {time.monotonic() - t:.1f}s")
 
     def __call__(self, path: Path, terms: list[str]) -> str:
+        self.load()
         audio = load_wav(path)
         # The glossary goes in as "text said just before", which biases Whisper toward those spellings.
         hint = ("Glossary: " + ", ".join(terms))[:600] if terms else None

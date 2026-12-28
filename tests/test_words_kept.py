@@ -50,7 +50,7 @@ class Fallback(unittest.TestCase):
     def test_words_as_heard_with_the_reason(self):  # DIC-12.1
         for result, mode, reason in (
             (TypeError("no authentication method"), "clean", "no API key"),
-            (self.AuthenticationError(), "clean", "key rejected"),
+            (self.AuthenticationError(), "clean", "rejected the API key"),
             (self.APIConnectionError(), "clean", "no connection"),
             (self.RateLimitError(), "clean", "rate limited"),
             (self.APIStatusError(), "clean", "HTTP 500"),
@@ -158,6 +158,13 @@ class PasteAgain(unittest.TestCase):
                 self.again(s, restarted)
                 self.assertEqual(s.clipboard.read_text(), "keep this")
                 self.assertEqual((len(s.pasted()), s.window.read_text()), (2, "win-2"))
+
+    def test_says_when_it_fails(self):
+        with Service() as s:
+            s.say("words")
+            s.programs.add("wl-copy", "exit 1")
+            self.again(s)
+            self.assertEqual(s.titles()[-1], "Dictation failed")
 
     def test_nothing_yet(self):  # DIC-16.4
         with Service() as s:

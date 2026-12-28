@@ -25,9 +25,10 @@ sequenceDiagram
   participant claude as Anthropic
   participant window as Window
   key->>service: toggle
-  service->>service: starts pw-record, and opens the connection
+  service->>service: starts pw-record
   key->>service: toggle, or a pause
   service->>worker: queues the recording
+  service->>claude: opens the connection
   worker->>worker: Whisper turns it into text
   worker->>claude: text and project context
   claude-->>worker: the tidied text
@@ -36,6 +37,8 @@ sequenceDiagram
 ```
 
 - **One recording, one worker.** Recordings are queued, and one thread works them off in order. So a slow or failed one never mixes with the next.
+- **Nothing slow holds up the rest.** Each request has its own thread, and the service's lock is never held while another program runs. Every program it runs has a time limit, but for the preview.
+- **What was chosen holds.** The mode, the project, and the switches are fixed when a dictation starts.
 - **The window** is noted when the recording stops, not when the text is ready.
 - **From text on, nothing is lost.** Once there are words, the history gets its row whatever fails after that.
 
@@ -58,11 +61,14 @@ Two kinds, each with one owner, `config.py`.
 
 - **The clipboard** holds the text as Markdown and as HTML at once, through a small C program, `clip/wl-copy-multi`. Plasma's own `wl-copy` offers only one kind.
 - **The key press** comes from `ydotool`. `kdotool`, when installed, names the window, so the right paste key is used and the right window gets it.
-- **Control characters** are taken out first, so no text can end a terminal's paste early and run as a command.
+- **Characters nobody sees** are taken out first. So no text can end a terminal's paste early and run as a command, or tell Claude something the user did not read.
+- **Is it there yet?** Each offer to the clipboard carries a mark of its own, so the last dictation is never taken for this one.
 - **Without a tool** each step does less rather than fail, and the text ends on the clipboard.
 
 ## Tests
 
 The tests run the real package with stand-ins for what is outside: small programs on the `PATH`, and stand-ins for Whisper and Claude. They keep to a folder of their own, so they never touch the user's settings.
+
+The tray's menu is tested for real, on a screen of its own, which needs `Xvfb`.
 
 No test asks the real Claude. After a change to a prompt or a model, try a few dictations with `dictate clean`.

@@ -20,6 +20,18 @@ def write_wav(path, levels, seconds_each: float = 0.1) -> None:
             w.writeframes(int(level * 32767).to_bytes(2, "little") * int(RATE * seconds_each))
 
 
+class Hearing:
+    """Stands in for the Transcriber."""
+
+    def __init__(self, hear) -> None:
+        self.hear = hear
+
+    def load(self) -> None: ...
+
+    def __call__(self, wav, terms) -> str:
+        return self.hear(wav, terms)
+
+
 class Claude:
     """Stands in for the Cleaner: returns what the test says, and keeps what it was asked."""
 
@@ -62,7 +74,7 @@ class Service:
             (config.STATE_DIR / name).unlink(missing_ok=True)
         for name, value in self.switches.items():
             config._write(name, value)
-        self.patches = [mock.patch.object(daemon, "Transcriber", lambda: self.hear),
+        self.patches = [mock.patch.object(daemon, "Transcriber", lambda: Hearing(self.hear)),
                         mock.patch.object(daemon, "Cleaner", lambda: self.claude),
                         mock.patch.object(daemon, "SHORTEST", 0),
                         mock.patch.object(deliver.time, "sleep", lambda s: None),
