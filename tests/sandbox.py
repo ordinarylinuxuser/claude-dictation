@@ -30,10 +30,10 @@ class Programs:
 
     BASIC = ("bash", "sh", "cat", "timeout", "env", "sleep", "sed")
 
-    def __init__(self, **scripts: str) -> None:
+    def __init__(self, tools: tuple[str, ...] = (), **scripts: str) -> None:
         self.dir = Path(tempfile.mkdtemp(dir=ROOT))
         self.log = self.dir / "calls.log"
-        for tool in self.BASIC:
+        for tool in (*self.BASIC, *tools):
             (self.dir / tool).symlink_to(shutil.which(tool, path="/usr/bin:/bin"))
         for name, body in scripts.items():
             self.add(name.replace("_", "-"), body)
@@ -41,6 +41,7 @@ class Programs:
     def add(self, name: str, body: str = "") -> None:
         """body: bash, with the call's arguments in "$@"."""
         path = self.dir / name
+        path.unlink(missing_ok=True)  # it may be a link to the real program: never write through it
         path.write_text(f'#!/usr/bin/bash\nprintf "%s\\n" "{name} $*" >>"{self.log}"\n{body}\n')
         path.chmod(path.stat().st_mode | stat.S_IXUSR)
 

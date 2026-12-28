@@ -4,7 +4,7 @@ The dictation area's stories, `DIC-`, in the shape [writing-docs.md](../workflow
 
 The user is a developer who talks to Claude Code on a KDE Plasma desktop. "A dictation" is one recording and the text it becomes. "Claude's box" is where a prompt is typed, in the desktop app or a terminal.
 
-The product was built before its stories, so these were written from the code on 2026-12-28. [Not met yet](#not-met-yet) lists the lines the code does not meet.
+The product was built before its stories, so these were written from the code on 2026-12-28. [Not met yet](#not-met-yet) lists any line the code does not meet.
 
 ## Speaking
 
@@ -308,8 +308,4 @@ Acceptance:
 
 ## Not met yet
 
-Where the code falls short of a line above, checked on 2026-12-28 by running its own code with stand-ins, or by reading it where the row says so.
-
-| Line | What happens today |
-| --- | --- |
-| DIC-24.4 | Read only: with no terminal to ask in, `--purge` deletes without asking. |
+None. The lines that wait for the owner to try them are in the [build order's chunk notes](../log/build-order/dictation.md#chunk-notes).

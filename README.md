@@ -239,7 +239,7 @@ dictate doctor --mic
 This removes the services, the command, the Python environment, the hooks (after a backup), and the installer's desktop entries and shortcuts. It keeps:
 - `ydotool` and your packages.
 - Shortcuts you created yourself, which it lists.
-- Your settings, API key and history. `--purge` deletes these too, after asking.
+- Your settings, API key and history. `--purge` deletes these too, after asking. With no terminal to ask in, it keeps them.
 
 `--dry-run` shows the steps without changing anything.
 
@@ -276,7 +276,7 @@ echo "um so like can you uh add a dash dash dry run flag to deploy dot sh" | ~/.
 
 At load time the modules import only the standard library, so quick commands such as the Claude Code hook stay fast. numpy, faster-whisper, anthropic and GTK load only where they're used.
 
-Tests cover the logic that doesn't need audio or a desktop: Markdown to HTML, the structure layout, glossary and lexicon handling, the scan digest, model choice, pause detection, paste keys and the switches. Run them with:
+The tests run the real service, commands, installer and uninstaller, with stand-ins for the microphone, Whisper, Claude and the desktop. They keep to a temporary folder, away from your settings. Each cites the [story](docs/dictation/user-stories.md) it proves. Run them with:
 ```bash
 python3 -m unittest discover -s tests
 ```

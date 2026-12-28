@@ -54,26 +54,34 @@ if [[ -e "$SETTINGS" ]] && grep -q 'dictate hook' "$SETTINGS"; then
   if $DRY; then
     note "would remove the dictate hooks from $SETTINGS (with a backup)"
   else
-    cp "$SETTINGS" "$SETTINGS.bak-dictate-uninstall"
-    python3 -I - "$SETTINGS" <<'EOF'
-import json, pathlib, sys
-p = pathlib.Path(sys.argv[1]); s = json.loads(p.read_text())
+    cp -p "$SETTINGS" "$SETTINGS.bak-dictate-uninstall"
+    if python3 -I - "$SETTINGS" <<'EOF'
+import json, os, pathlib, shutil, sys
+p = pathlib.Path(sys.argv[1]).resolve()
+try:
+    s = json.loads(p.read_text())
+except ValueError as e:
+    sys.exit(f"    {p} is not valid JSON ({e}), so it was left as it is.")
 hooks = s.get("hooks", {})
 for ev in list(hooks):
     kept = []
     for entry in hooks[ev]:
-        entry["hooks"] = [h for h in entry.get("hooks", []) if "dictate hook" not in h.get("command", "")]
-        if entry["hooks"]:
-            kept.append(entry)
+        others = [h for h in entry.get("hooks", []) if "dictate hook" not in h.get("command", "")]
+        if others or not entry.get("hooks"):  # an entry that was never ours stays as it is
+            kept.append({**entry, "hooks": others} if entry.get("hooks") else entry)
     if kept:
         hooks[ev] = kept
     else:
         del hooks[ev]
 if not hooks:
     s.pop("hooks", None)
-p.write_text(json.dumps(s, indent=2) + "\n")
+new = p.with_name(p.name + ".dictate-new")  # written whole, then swapped in
+new.write_text(json.dumps(s, indent=2, ensure_ascii=False) + "\n")
+shutil.copymode(p, new)
+os.replace(new, p)
 EOF
-    note "Removed. Backup: $SETTINGS.bak-dictate-uninstall"
+    then note "Removed. Backup: $SETTINGS.bak-dictate-uninstall"
+    else note "Remove the 'dictate hook' lines from it by hand."; fi
   fi
 else
   note "None found."
@@ -89,16 +97,20 @@ for f in "$APPS"/claude-dictation*.desktop; do
 done
 command -v kbuildsycoca6 >/dev/null && run kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
 other=$(grep -l -E '^Exec=dictate( |$)' "$APPS"/*.desktop 2>/dev/null || true)
-[[ -n $other ]] && note "Shortcuts you created yourself still run 'dictate'; remove them in System Settings:" &&
+if [[ -n $other ]]; then
+  note "Shortcuts you created yourself still run 'dictate'; remove them in System Settings:"
   for f in $other; do note "  $(basename "$f")"; done
+fi
 
 if $PURGE; then
   step "Settings, API key and history"
-  if ! $DRY && [[ -t 0 ]]; then
-    read -rp "    Delete $CONFIG and $STATE permanently? [y/N] " ans
-    [[ $ans == [yY]* ]] || { note "Kept."; PURGE=false; }
+  if ! $DRY; then
+    ans=""
+    if [[ -t 0 ]]; then read -rp "    Delete $CONFIG and $STATE permanently? [y/N] " ans || true
+    else note "There is no terminal to ask in, so they stay."; fi
+    [[ $ans == [yY]* ]] || { note "Kept $CONFIG and $STATE."; PURGE=false; }
   fi
-  $PURGE && { remove_dir "$CONFIG"; remove_dir "$STATE"; }
+  if $PURGE; then remove_dir "$CONFIG"; remove_dir "$STATE"; fi
 else
   note "Kept $CONFIG (settings, API key) and $STATE (history). Use --purge to delete them."
 fi

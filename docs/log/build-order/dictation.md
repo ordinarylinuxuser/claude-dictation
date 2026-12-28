@@ -22,3 +22,11 @@ Built 2026-12-28, #9. The tests use stand-ins for the desktop, so these lines wa
 
 - DIC-15.1: lists, numbering, bold, and code show as such in the Claude desktop app.
 - DIC-18.2, DIC-18.4, and DIC-18.5: what the tray's menu does, and that hiding the icon leaves dictation working.
+
+### CH-06
+
+Built 2026-12-28, #10. DIC-21 and DIC-24 are proven by the tests. The microphone is on the host, where only the owner can look:
+
+- DIC-25.1: the host shows a second microphone with its own mute.
+- DIC-25.2: it comes back after the host's audio effects program starts late or restarts.
+- DIC-25.3: the README's steps lead from a new virtual machine to a working microphone.
