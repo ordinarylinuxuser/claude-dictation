@@ -1,0 +1,3332 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Workflow kit settings",
+  "description": "The project's .workflow/config.json. Every key is optional: one left out takes the kit's default. Written by wf docs sync; change the kit, not this file.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "project": {
+      "type": "string",
+      "description": "The project's name, as its docs and AGENTS.md show it. Default: \"\".",
+      "default": ""
+    },
+    "team": {
+      "type": "string",
+      "enum": [
+        "solo",
+        "team"
+      ],
+      "description": "Whether one person holds every role, or several people share them. One of: \"solo\" one person holds every role, and nothing is flagged for sign-off; \"team\" several people, and each question goes to who holds the role that owns it. Default: \"solo\". Why: Solo gives one person every role and flags nothing for sign-off.",
+      "default": "solo"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "app",
+        "domain-product",
+        "data-pipeline",
+        "integration",
+        "catalog"
+      ],
+      "description": "What the project is. It sets which test-data layers apply, and an area can set its own `kind`, as in project-kinds.md. One of: \"app\" a desktop or web app, whose rules come from its stories and flows; \"domain-product\" a product whose rules come from a domain expert and source documents too; \"data-pipeline\" an import or reporting job, whose rules come from its input contracts and outputs; \"integration\" a sync with another system, whose rules come from its API and limits; \"catalog\" guides or listings from public sources, checked by a reviewer. Default: \"app\". Why: Rules come from stories in an app, but from source documents and an outside expert in a domain product (Atlas NX, 2026-11-13), so the kind says which test-data layers and steps apply.",
+      "default": "app"
+    },
+    "people": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "description": "Each person on the team: { name, handle?, email?, roles }, with roles from `roles`, such as developer:frontend. A person who never commits has no handle. Default: [].",
+      "default": []
+    },
+    "roles": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The roles rules name. A person may hold several, and developer may carry a specialty such as developer:backend. Default: [\"owner\",\"designer\",\"developer\",\"reviewer\"]. Why: Four roles cover a team of 4 to 5: one person may hold several, and developer may carry a specialty such as developer:frontend.",
+      "default": [
+        "owner",
+        "designer",
+        "developer",
+        "reviewer"
+      ]
+    },
+    "scopes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The words a commit subject and a branch name start with, besides each area's id. Default: [\"app\",\"workflow\"]. Why: A commit subject and a branch start with the part of the project they change, so the log reads at a glance; a project lists its own.",
+      "default": [
+        "app",
+        "workflow"
+      ]
+    },
+    "areas": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "description": "The parts of the product that each go through the four steps alone: { id, prefix, docs, kind }, such as { \"id\": \"app\", \"prefix\": \"APP\", \"docs\": \"docs/app\" }; kind, when set, overrides the project kind for that area. Default: []. Why: Each area goes through the four steps on its own, and its prefix makes story IDs, a prefix and a number, that never change.",
+      "default": []
+    },
+    "decisions": {
+      "type": "object",
+      "description": "Which role answers each kind of choice in the asking rules. A list means each of them. Default: {\"plans\":\"developer\",\"missing-information\":\"owner\",\"design\":\"designer\",\"architecture\":\"developer\",\"approach\":\"developer\",\"scope\":\"owner\",\"irreversible\":\"owner\",\"library\":[\"developer\",\"owner\"],\"naming\":\"owner\",\"security\":\"reviewer\",\"data-kept\":[\"reviewer\",\"owner\"],\"conflict\":\"owner\",\"test-data\":\"reviewer\",\"findings\":\"reviewer\",\"screens\":\"designer\",\"merge\":\"owner\",\"release\":\"owner\"}. Why: Each kind of choice in the asking rules goes to the role that owns its outcome, so a team knows whom to ask before work depends on it.",
+      "default": {
+        "plans": "developer",
+        "missing-information": "owner",
+        "design": "designer",
+        "architecture": "developer",
+        "approach": "developer",
+        "scope": "owner",
+        "irreversible": "owner",
+        "library": [
+          "developer",
+          "owner"
+        ],
+        "naming": "owner",
+        "security": "reviewer",
+        "data-kept": [
+          "reviewer",
+          "owner"
+        ],
+        "conflict": "owner",
+        "test-data": "reviewer",
+        "findings": "reviewer",
+        "screens": "designer",
+        "merge": "owner",
+        "release": "owner"
+      },
+      "additionalProperties": true
+    },
+    "docs": {
+      "type": "object",
+      "description": "Where the docs live, and the limits doc:check holds them to. Default: {\"index\":\"docs/README.md\",\"workflow\":\"docs/workflow\",\"words\":{},\"synced\":null,\"history\":[\"docs/research/**\",\"docs/log/feedback.md\",\"docs/log/review/**\",\"docs/log/review-findings*\",\"docs/log/decisions-closed/**\",\"docs/log/efficiency-log*\",\"docs/archive/agent-rules-*/**\"],\"held\":[\"AGENTS.md\",\".claude/skills/*/SKILL.md\",\".claude/agents/*.md\",\"docs/**/*.md\"],\"notHeld\":[\"docs/log/**\",\"docs/research/**\",\"docs/archive/agent-rules-*/**\"],\"notIndexed\":[\"docs/archive/agent-rules-*/**\"],\"loose\":[],\"blockWords\":60,\"written\":[\"docs/log/**\",\"docs/workflow/**\"],\"cellWords\":30,\"bulletWords\":15,\"looseCells\":[],\"longDecisions\":[],\"union\":[\"docs/log/decisions/**\",\"docs/log/efficiency-log.md\",\"docs/log/troubleshooting.md\",\"docs/log/e2e-runs.md\",\"docs/log/chunks-done.md\",\"docs/log/questions-resolved.md\"]}.",
+      "default": {
+        "index": "docs/README.md",
+        "workflow": "docs/workflow",
+        "words": {},
+        "synced": null,
+        "history": [
+          "docs/research/**",
+          "docs/log/feedback.md",
+          "docs/log/review/**",
+          "docs/log/review-findings*",
+          "docs/log/decisions-closed/**",
+          "docs/log/efficiency-log*",
+          "docs/archive/agent-rules-*/**"
+        ],
+        "held": [
+          "AGENTS.md",
+          ".claude/skills/*/SKILL.md",
+          ".claude/agents/*.md",
+          "docs/**/*.md"
+        ],
+        "notHeld": [
+          "docs/log/**",
+          "docs/research/**",
+          "docs/archive/agent-rules-*/**"
+        ],
+        "notIndexed": [
+          "docs/archive/agent-rules-*/**"
+        ],
+        "loose": [],
+        "blockWords": 60,
+        "written": [
+          "docs/log/**",
+          "docs/workflow/**"
+        ],
+        "cellWords": 30,
+        "bulletWords": 15,
+        "looseCells": [],
+        "longDecisions": [],
+        "union": [
+          "docs/log/decisions/**",
+          "docs/log/efficiency-log.md",
+          "docs/log/troubleshooting.md",
+          "docs/log/e2e-runs.md",
+          "docs/log/chunks-done.md",
+          "docs/log/questions-resolved.md"
+        ]
+      },
+      "properties": {
+        "index": {
+          "type": "string",
+          "description": "The docs index, which lists every doc and holds the kit's generated tables. Default: \"docs/README.md\".",
+          "default": "docs/README.md"
+        },
+        "workflow": {
+          "type": "string",
+          "description": "Where the kit's workflow docs are written; the project's own parts sit inside them. Default: \"docs/workflow\".",
+          "default": "docs/workflow"
+        },
+        "words": {
+          "type": "object",
+          "description": "The project's own words for the index's words table, { word: meaning }, after the kit's. Default: {}.",
+          "default": {},
+          "additionalProperties": true
+        },
+        "synced": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "The kit docs this project takes: null takes every one, [] takes none. Default: null.",
+          "default": null
+        },
+        "history": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Docs that record what was true then, such as research and closed findings, so their links and blocks are not checked. Unless set, it follows where logs.* keep the ledger, the closed decisions, and the efficiency log. Default: [\"docs/research/**\",\"docs/log/feedback.md\",\"docs/log/review/**\",\"docs/log/review-findings*\",\"docs/log/decisions-closed/**\",\"docs/log/efficiency-log*\",\"docs/archive/agent-rules-*/**\"]. Why: Research and closed findings record what was true then; checking their links would rewrite history.",
+          "default": [
+            "docs/research/**",
+            "docs/log/feedback.md",
+            "docs/log/review/**",
+            "docs/log/review-findings*",
+            "docs/log/decisions-closed/**",
+            "docs/log/efficiency-log*",
+            "docs/archive/agent-rules-*/**"
+          ]
+        },
+        "held": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Docs held to the block-length and date rules. Default: [\"AGENTS.md\",\".claude/skills/*/SKILL.md\",\".claude/agents/*.md\",\"docs/**/*.md\"].",
+          "default": [
+            "AGENTS.md",
+            ".claude/skills/*/SKILL.md",
+            ".claude/agents/*.md",
+            "docs/**/*.md"
+          ]
+        },
+        "notHeld": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Docs left out of those rules, such as generated pictures and logs. Default: [\"docs/log/**\",\"docs/research/**\",\"docs/archive/agent-rules-*/**\"].",
+          "default": [
+            "docs/log/**",
+            "docs/research/**",
+            "docs/archive/agent-rules-*/**"
+          ]
+        },
+        "notIndexed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Docs that need no row in the index. Default: [\"docs/archive/agent-rules-*/**\"].",
+          "default": [
+            "docs/archive/agent-rules-*/**"
+          ]
+        },
+        "loose": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Docs whose long blocks are not counted yet, until their shortening pass. Default: [].",
+          "default": []
+        },
+        "blockWords": {
+          "type": "number",
+          "description": "A paragraph or bullet is at most this many words. Default: 60. Why: A paragraph or bullet over 60 words stops reading at a glance; the 2026-11-04 count found blocks up to 304 words that people skipped.",
+          "default": 60
+        },
+        "written": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Docs whose dates say when something was written, so a date after today is a slip. Unless set, it follows where logs.* and buildOrder.* keep the logs. Default: [\"docs/log/**\",\"docs/workflow/**\"]. Why: Dates in logs and workflow docs say when something was written, so one after today is a slip (2026-11-08: 105 dates a day ahead).",
+          "default": [
+            "docs/log/**",
+            "docs/workflow/**"
+          ]
+        },
+        "cellWords": {
+          "type": "number",
+          "description": "A table cell is at most this many words in one piece; longer, it becomes a lead and short bullets. Default: 30. Why: Thirty words is one plain sentence; the 2026-11-09 decisions log had 271 rows of 60 to 110 words, read by date and too long to scan.",
+          "default": 30
+        },
+        "bulletWords": {
+          "type": "number",
+          "description": "A line in a table cell split with <br>, such as a bullet, is at most this many words. Default: 15. Why: A bullet a reader takes in at once is a short line; 15 words keeps a split table cell scannable (2026-11-09, the screen lists).",
+          "default": 15
+        },
+        "looseCells": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Docs whose table cells are not split yet; their cells are not counted. Default: [].",
+          "default": []
+        },
+        "longDecisions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Decisions files still in their long form, before their shortening pass; their cells are not counted. Default: [].",
+          "default": []
+        },
+        "union": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Logs whose rows are only added, never edited in place, so they merge by union in .gitattributes. Unless set, it follows where logs.* and buildOrder.* keep them. Default: [\"docs/log/decisions/**\",\"docs/log/efficiency-log.md\",\"docs/log/troubleshooting.md\",\"docs/log/e2e-runs.md\",\"docs/log/chunks-done.md\",\"docs/log/questions-resolved.md\"]. Why: GitHub's merge ignores merge=union (tested 2026-11-09), but a local rebase onto main honours it, so rows added on two branches both land; logs edited in place, such as the ledger, stay out, since union would keep both edits.",
+          "default": [
+            "docs/log/decisions/**",
+            "docs/log/efficiency-log.md",
+            "docs/log/troubleshooting.md",
+            "docs/log/e2e-runs.md",
+            "docs/log/chunks-done.md",
+            "docs/log/questions-resolved.md"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "ids": {
+      "type": "object",
+      "description": "How new IDs get their numbers. Default: {\"shared\":true}.",
+      "default": {
+        "shared": true
+      },
+      "properties": {
+        "shared": {
+          "type": "boolean",
+          "description": "Whether a new ID's number is reserved in the shared counter on origin, the ref refs/wf/ids, so branches made side by side never take the same one. Off, nothing is pushed, and a new ID takes the next number after every branch and worktree this clone has. Default: true.",
+          "default": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "stories": {
+      "type": "object",
+      "description": "Where the user stories are. Default: {\"files\":[\"docs/app/user-stories.md\",\"docs/plugins/*/user-stories.md\"]}.",
+      "default": {
+        "files": [
+          "docs/app/user-stories.md",
+          "docs/plugins/*/user-stories.md"
+        ]
+      },
+      "properties": {
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The story files; each `### <PREFIX>-NN.` heading in them defines a story others may cite. Default: [\"docs/app/user-stories.md\",\"docs/plugins/*/user-stories.md\"].",
+          "default": [
+            "docs/app/user-stories.md",
+            "docs/plugins/*/user-stories.md"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "buildOrder": {
+      "type": "object",
+      "description": "The build order log and its status words. Default: {\"file\":\"docs/log/build-order.md\",\"done\":\"docs/log/chunks-done.md\",\"groups\":[\"In progress\",\"Waiting\",\"Not started\"],\"stepWords\":[\"Done\",\"Waiting on the owner\",\"In progress\",\"Not started\"]}.",
+      "default": {
+        "file": "docs/log/build-order.md",
+        "done": "docs/log/chunks-done.md",
+        "groups": [
+          "In progress",
+          "Waiting",
+          "Not started"
+        ],
+        "stepWords": [
+          "Done",
+          "Waiting on the owner",
+          "In progress",
+          "Not started"
+        ]
+      },
+      "properties": {
+        "file": {
+          "type": "string",
+          "description": "The build order: the Areas table and the chunks not finished yet. Default: \"docs/log/build-order.md\".",
+          "default": "docs/log/build-order.md"
+        },
+        "done": {
+          "type": "string",
+          "description": "Where a finished chunk's row moves, with what it delivered. Default: \"docs/log/chunks-done.md\".",
+          "default": "docs/log/chunks-done.md"
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The chunk groups, in order; a chunk's status puts it in one. Default: [\"In progress\",\"Waiting\",\"Not started\"].",
+          "default": [
+            "In progress",
+            "Waiting",
+            "Not started"
+          ]
+        },
+        "stepWords": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The word an Areas cell starts with, so a script can read where each step stands. Default: [\"Done\",\"Waiting on the owner\",\"In progress\",\"Not started\"]. Why: A step cell starts with one status word so status can be read by a script, not by reading the log.",
+          "default": [
+            "Done",
+            "Waiting on the owner",
+            "In progress",
+            "Not started"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "logs": {
+      "type": "object",
+      "description": "The append-only logs, by kind. Default: {\"openQuestions\":\"docs/log/open-questions.md\",\"questionsResolved\":\"docs/log/questions-resolved.md\",\"feedback\":\"docs/log/feedback.md\",\"looseQuestions\":[],\"troubleshooting\":\"docs/log/troubleshooting.md\",\"efficiencyLog\":\"docs/log/efficiency-log.md\",\"ledger\":\"docs/log/review/findings.md\",\"ledgerClosed\":\"docs/log/review/closed.md\",\"ledgerClosedDetails\":\"docs/log/review/closed\",\"ledgerClosedPeriod\":\"week\",\"ledgerKeep\":\"drop\",\"ledgerKeepFor\":\"\",\"efficiency\":\"docs/workflow/efficiency.md\",\"decisions\":\"docs/log/decisions\",\"decisionsClosed\":\"docs/log/decisions-closed\",\"e2eRuns\":\"docs/log/e2e-runs.md\",\"proof\":\"docs/log/proof\"}.",
+      "default": {
+        "openQuestions": "docs/log/open-questions.md",
+        "questionsResolved": "docs/log/questions-resolved.md",
+        "feedback": "docs/log/feedback.md",
+        "looseQuestions": [],
+        "troubleshooting": "docs/log/troubleshooting.md",
+        "efficiencyLog": "docs/log/efficiency-log.md",
+        "ledger": "docs/log/review/findings.md",
+        "ledgerClosed": "docs/log/review/closed.md",
+        "ledgerClosedDetails": "docs/log/review/closed",
+        "ledgerClosedPeriod": "week",
+        "ledgerKeep": "drop",
+        "ledgerKeepFor": "",
+        "efficiency": "docs/workflow/efficiency.md",
+        "decisions": "docs/log/decisions",
+        "decisionsClosed": "docs/log/decisions-closed",
+        "e2eRuns": "docs/log/e2e-runs.md",
+        "proof": "docs/log/proof"
+      },
+      "properties": {
+        "openQuestions": {
+          "type": "string",
+          "description": "Every question not settled yet, one table under the chunk it blocks, each with a Q-ID. Default: \"docs/log/open-questions.md\".",
+          "default": "docs/log/open-questions.md"
+        },
+        "questionsResolved": {
+          "type": "string",
+          "description": "Settled questions, one table with the date and the decision each led to, so the reason behind a chunk is kept. Default: \"docs/log/questions-resolved.md\".",
+          "default": "docs/log/questions-resolved.md"
+        },
+        "feedback": {
+          "type": "string",
+          "description": "What the client and the team asked for on the board, one row a point under its story, with what came of it, written by `wf board log`. A path under .cache/ keeps it out of git, for a public repository, and then only this checkout knows what was logged. Default: \"docs/log/feedback.md\". Why: Most of 89 real comments asked for a change, and with no place of its own each became an open question; a row a point also says each comment was read, which its thread cannot (the owner's call, 2026-12-22).",
+          "default": "docs/log/feedback.md"
+        },
+        "looseQuestions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Question logs still in the old bullet form, before their move into tables; doc:check fails only a ticked item in them. Default: []. Why: A project upgrading from the bullet form moves its questions by hand once; until then its log is listed here, so doc:check fails only a ticked item, never the old shape.",
+          "default": []
+        },
+        "troubleshooting": {
+          "type": "string",
+          "description": "Every issue that took real debugging, with its symptom, cause, and fix. Default: \"docs/log/troubleshooting.md\".",
+          "default": "docs/log/troubleshooting.md"
+        },
+        "efficiencyLog": {
+          "type": "string",
+          "description": "Real wasted effort, the change it led to, and whether the change held. Default: \"docs/log/efficiency-log.md\".",
+          "default": "docs/log/efficiency-log.md"
+        },
+        "ledger": {
+          "type": "string",
+          "description": "The review ledger: open and fixed findings, written only by the code-review-ledger skill. Default: \"docs/log/review/findings.md\".",
+          "default": "docs/log/review/findings.md"
+        },
+        "ledgerClosed": {
+          "type": "string",
+          "description": "The closed findings' summary: one row per closed finding, each linking to its details. Default: \"docs/log/review/closed.md\".",
+          "default": "docs/log/review/closed.md"
+        },
+        "ledgerClosedDetails": {
+          "type": "string",
+          "description": "The folder of the closed findings' details, one file per week or month they closed in; a finding is looked up by its ID. Default: \"docs/log/review/closed\".",
+          "default": "docs/log/review/closed"
+        },
+        "ledgerClosedPeriod": {
+          "type": "string",
+          "enum": [
+            "week",
+            "month"
+          ],
+          "description": "How the closed details are filed: one file per week (2026-W46.md) or per month (2026-11.md). One of: \"week\" one file per ISO week a finding closed in, such as 2026-W46.md; \"month\" one file per month, such as 2026-11.md, for a project that closes few. Default: \"week\". Why: A project closing about 70 findings a week filled a month's file to 300 KB (Freeorbit, 2026-11); a week's file stays near 50 KB, and a slower project can file by month.",
+          "default": "week"
+        },
+        "ledgerKeep": {
+          "type": "string",
+          "enum": [
+            "drop",
+            "archive"
+          ],
+          "description": "What happens to a verified or superseded finding: \"drop\", row and details, keeping only its ID; or \"archive\", filed in the closed summary and details as a rejected one is. Set back to \"drop\", `wf ledger prune` drops the archived ones too. One of: \"drop\" a verified or superseded finding is dropped, row and details; git history has it; \"archive\" a verified or superseded finding is filed in the closed files, as a rejected one is. Default: \"drop\". Why: Dropping fixed findings kept the ledger small once a project closed 854 of them (v1.25.0); a project that wants to show what each review fixed archives them in the closed period files instead, each the size of a week or month; the closed summary gains a row each, about 110 bytes, until logs.ledgerKeepFor prunes them (the owner's call, 2026-12-21).",
+          "default": "drop"
+        },
+        "ledgerKeepFor": {
+          "type": "string",
+          "description": "With logs.ledgerKeep \"archive\", how long an archived verified or superseded finding is kept after it closes: \"\" for no limit, or days or weeks, such as \"90d\" or \"12w\". `wf ledger prune` drops older ones. It is what bounds the closed summary, which gains a row for each archived finding. Default: \"\".",
+          "default": ""
+        },
+        "efficiency": {
+          "type": "string",
+          "description": "The efficiency doc, whose check reads the efficiency log. Default: \"docs/workflow/efficiency.md\".",
+          "default": "docs/workflow/efficiency.md"
+        },
+        "decisions": {
+          "type": "string",
+          "description": "The folder of decisions files, one per area and topic. Default: \"docs/log/decisions\".",
+          "default": "docs/log/decisions"
+        },
+        "decisionsClosed": {
+          "type": "string",
+          "description": "The folder of superseded decisions, beside the active ones. Default: \"docs/log/decisions-closed\".",
+          "default": "docs/log/decisions-closed"
+        },
+        "e2eRuns": {
+          "type": "string",
+          "description": "One row per end-to-end test run, to judge whether the tester earns its cost. Default: \"docs/log/e2e-runs.md\".",
+          "default": "docs/log/e2e-runs.md"
+        },
+        "proof": {
+          "type": "string",
+          "description": "The folder of the chunks' proof files, one per chunk: how each acceptance line was proven, written by wf done chunk, the walks signed off, kept by wf ask record, and a bypass of the full check, with who, when, and why. Default: \"docs/log/proof\".",
+          "default": "docs/log/proof"
+        }
+      },
+      "additionalProperties": false
+    },
+    "efficiency": {
+      "type": "object",
+      "description": "The efficiency check. Default: {\"checkEvery\":5}.",
+      "default": {
+        "checkEvery": 5
+      },
+      "properties": {
+        "checkEvery": {
+          "type": "number",
+          "description": "The efficiency log is read whole at its check, every this many finished chunks. Default: 5. Why: Five chunks gives enough rows to see a repeat without letting one run for a week; it is a hypothesis the check itself reviews.",
+          "default": 5
+        }
+      },
+      "additionalProperties": false
+    },
+    "decisionTopics": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "description": "Project-wide decisions files beside the areas' own, each { id, prefix }, such as stack, design, and workflow. Default: [{\"id\":\"stack\",\"prefix\":\"ST\"},{\"id\":\"design\",\"prefix\":\"DS\"},{\"id\":\"workflow\",\"prefix\":\"WF\"}]. Why: Decisions that span areas need a home of their own; stack, design, and workflow covered every Freeorbit decision that was not one area's.",
+      "default": [
+        {
+          "id": "stack",
+          "prefix": "ST"
+        },
+        {
+          "id": "design",
+          "prefix": "DS"
+        },
+        {
+          "id": "workflow",
+          "prefix": "WF"
+        }
+      ]
+    },
+    "testdata": {
+      "type": "object",
+      "description": "The synthetic test data: its tool, its doc, and the steps the testdata feature runs. Default: {\"dir\":\"tools/testdata\",\"processDoc\":\"docs/workflow/test-data-process.md\",\"reads\":[],\"mustCover\":\"\",\"commands\":{},\"categories\":[],\"chunkChecks\":\"fail\",\"chunkScope\":\"high\",\"untagged\":\"warn\",\"limits\":{\"lines\":100,\"small\":15,\"folder\":150,\"areaKB\":40,\"fixtures\":{\"story\":5,\"line\":2,\"area\":15,\"rule\":4},\"questions\":5,\"propose\":2,\"highShare\":0.34,\"allow\":{},\"loose\":[]}}.",
+      "default": {
+        "dir": "tools/testdata",
+        "processDoc": "docs/workflow/test-data-process.md",
+        "reads": [],
+        "mustCover": "",
+        "commands": {},
+        "categories": [],
+        "chunkChecks": "fail",
+        "chunkScope": "high",
+        "untagged": "warn",
+        "limits": {
+          "lines": 100,
+          "small": 15,
+          "folder": 150,
+          "areaKB": 40,
+          "fixtures": {
+            "story": 5,
+            "line": 2,
+            "area": 15,
+            "rule": 4
+          },
+          "questions": 5,
+          "propose": 2,
+          "highShare": 0.34,
+          "allow": {},
+          "loose": []
+        }
+      },
+      "properties": {
+        "dir": {
+          "type": "string",
+          "description": "The folder of the one tool that writes the project's synthetic test data. Default: \"tools/testdata\".",
+          "default": "tools/testdata"
+        },
+        "processDoc": {
+          "type": "string",
+          "description": "The project's test-data doc: its process, its folder, and its generator. Default: \"docs/workflow/test-data-process.md\".",
+          "default": "docs/workflow/test-data-process.md"
+        },
+        "reads": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Docs the blind test-data designer may read besides an area's own, such as the personas. Default: [].",
+          "default": []
+        },
+        "mustCover": {
+          "type": "string",
+          "description": "Paths every dataset set must cover, such as a mode every story works in. Default: \"\".",
+          "default": ""
+        },
+        "commands": {
+          "type": "object",
+          "description": "Shell command prefixes for route, stale, covered, index, journeys, and e2e-files; wf testdata appends the arguments. Default: {}.",
+          "default": {},
+          "additionalProperties": true
+        },
+        "categories": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "The project's own rule categories, each { name, use }, after the kit's eight, such as Data markers or Stand-ins. Default: [].",
+          "default": []
+        },
+        "chunkChecks": {
+          "type": "string",
+          "enum": [
+            "fail",
+            "warn",
+            "off"
+          ],
+          "description": "At wf done chunk, what an acceptance line the chunk end holds (testdata.chunkScope says which), or a product, safety, or untyped rule, that no test proves does. Craft rules are not gated, nor are check rows from before v0.69.0. doc:check does the same for a chunk the branch moves to the done list while its proof file leaves out an acceptance line. One of: \"fail\" the chunk end fails; \"warn\" it is said, and the chunk end passes; \"off\" nothing is checked. Default: \"fail\". Why: An acceptance line no test proves is a promise nobody kept. Check rows held that job until Freeorbit had 560 for 105 stories, half cited by no code (2026-11-15); a story's own lines are a bounded list with one author. Warn eases in a project whose tests cite check IDs.",
+          "default": "fail"
+        },
+        "chunkScope": {
+          "type": "string",
+          "enum": [
+            "high",
+            "all"
+          ],
+          "description": "Which acceptance lines wf done chunk holds to a proof. One of: \"high\" the lines tagged Risk: high or in a story tagged high as a whole; an unproven low-risk line is only counted; \"all\" every line. Default: \"high\". Why: Gating every line made the risk tags buy nothing: Freeorbit's open chunks had 363 unproven lines, 272 of them low-risk, and closing one chunk's 8 took 7 new tests (2026-11-15). A low-risk line is still counted, and still walked when its proof row says so.",
+          "default": "high"
+        },
+        "untagged": {
+          "type": "string",
+          "enum": [
+            "warn",
+            "fail"
+          ],
+          "description": "A rule with no Type whose category implies none: warn, or fail. Until typed, such a rule is the owner's to review and gated at chunk end. One of: \"warn\" a rule with no Type warns; \"fail\" a rule with no Type fails the check. Default: \"warn\". Why: A Type is what lets the owner's review show only what is theirs. A rule's category gives it where it can (Data markers and Stand-ins are craft, Never sent or stored is safety), so only the rest need one.",
+          "default": "warn"
+        },
+        "limits": {
+          "type": "object",
+          "description": "Sizes past which doc:check warns about test data, so its volume is a choice and not a drift. Default: {\"lines\":100,\"small\":15,\"folder\":150,\"areaKB\":40,\"fixtures\":{\"story\":5,\"line\":2,\"area\":15,\"rule\":4},\"questions\":5,\"propose\":2,\"highShare\":0.34,\"allow\":{},\"loose\":[]}.",
+          "default": {
+            "lines": 100,
+            "small": 15,
+            "folder": 150,
+            "areaKB": 40,
+            "fixtures": {
+              "story": 5,
+              "line": 2,
+              "area": 15,
+              "rule": 4
+            },
+            "questions": 5,
+            "propose": 2,
+            "highShare": 0.34,
+            "allow": {},
+            "loose": []
+          },
+          "properties": {
+            "lines": {
+              "type": "number",
+              "description": "doc:check warns for a test-data file past this many lines, about a page. Default: 100. Why: About a page. Forty lines (2026-11-13) left Freeorbit 230 files averaging 19 lines, 49 of them 10 or fewer, and an agent opened a dozen to read one flow; at 100, its move area went from 12 files to 4 with every row kept (2026-11-14).",
+              "default": 100
+            },
+            "small": {
+              "type": "number",
+              "description": "doc:check advises folding a file in a flow area's folder under this many lines into a sibling file. Default: 15. Why: A file under 15 lines is a heading and a few rows: it costs a read and a link for less than it holds, so it belongs in a sibling.",
+              "default": 15
+            },
+            "folder": {
+              "type": "number",
+              "description": "doc:check advises making a flow area's folder one file when its files together are under this many lines and, without the README, fit testdata.limits.lines. Default: 150. Why: A small folder reads better as one file than as a README and its parts, but only when that file, without the README's index, still fits testdata.limits.lines; Freeorbit's merges found five folders under 150 lines whose one file would pass 100 (2026-11-14).",
+              "default": 150
+            },
+            "areaKB": {
+              "type": "number",
+              "description": "doc:check warns for a flow area, one file or a folder of files, past this many KB. Default: 40. Why: About 10,000 tokens, the size where the route step already proposes splitting an area by dataset group.",
+              "default": 40
+            },
+            "fixtures": {
+              "type": "object",
+              "description": "How many edge-case fixtures a story, a high-risk line, a flow area, and one rule may hold. doc:check warns past them, wf testdata budget --check fails, and refresh-close refuses a refresh that adds to one already over. Default: {\"story\":5,\"line\":2,\"area\":15,\"rule\":4}. Why: Freeorbit's spec had about 490 fixture rows over 38 stories, 13 a story, and one rule's 13 rows were all classes of one pasted address (2026-11-14); classes of an input are listed once, so a flow keeps only the few cases it alone shows.",
+              "default": {
+                "story": 5,
+                "line": 2,
+                "area": 15,
+                "rule": 4
+              },
+              "properties": {
+                "story": {
+                  "type": "number",
+                  "description": "Edge-case fixtures naming one story, across its area's folder. Default: 5.",
+                  "default": 5
+                },
+                "line": {
+                  "type": "number",
+                  "description": "Edge-case fixtures for each acceptance line tagged Risk: high, up to the story's cap, when the story has no Risk line of its own. A low-risk story gets none. Default: 2.",
+                  "default": 2
+                },
+                "area": {
+                  "type": "number",
+                  "description": "Edge-case fixtures in one flow area, a file or a folder. Default: 15.",
+                  "default": 15
+                },
+                "rule": {
+                  "type": "number",
+                  "description": "Edge-case fixtures naming one rule; past it, most are classes of one input. Default: 4.",
+                  "default": 4
+                }
+              },
+              "additionalProperties": false
+            },
+            "questions": {
+              "type": "number",
+              "description": "The most questions one run of the designer may ask, the most important first; wf testdata delta cuts the rest. Default: 5. Why: A story check with no cap grows with the designer's diligence, not the stories' gaps; five ranked questions fit one ask and are answered, and a longer list is skimmed.",
+              "default": 5
+            },
+            "propose": {
+              "type": "number",
+              "description": "The most acceptance lines the designer may propose for one story in one run. Default: 2. Why: The designer may see a promise the story forgot, but it is the owner's story: two proposed lines a story keeps it a suggestion, not a second spec.",
+              "default": 2
+            },
+            "highShare": {
+              "type": "number",
+              "description": "doc:check warns when more than this share of an area's acceptance lines is Risk: high, from 0 to 1. Default: 0.34. Why: Freeorbit tagged 60 of 105 stories high (2026-11-15), so the tier no longer said where depth goes; a third is about what money, privacy, and irreversible steps are of an ordinary app.",
+              "default": 0.34
+            },
+            "allow": {
+              "type": "object",
+              "description": "Fixture caps the owner agreed to raise, by story ID, rule ID, or flow area path, each with its cap. Default: {}. Why: A budget nothing can exceed gets worked around; an exception named here is the owner's choice, on the record.",
+              "default": {},
+              "additionalProperties": true
+            },
+            "loose": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Test-data files, as globs, not yet split into page-sized files; their lines are not counted. Default: [].",
+              "default": []
+            },
+            "checks": {
+              "deprecated": true,
+              "description": "Retired: the kit no longer reads it, so it does nothing; take it out when convenient."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "review": {
+      "type": "object",
+      "description": "The code review: its rubric, threat model, hot paths, scans, and models. Default: {\"rubric\":\"docs/workflow/code-standards.md\",\"performanceRubric\":\"docs/workflow/performance-standards.md\",\"dataRubric\":\"docs/workflow/data-standards.md\",\"dataEngines\":[],\"languages\":{},\"threatModel\":\"\",\"hotPaths\":\"\",\"performance\":\"deep\",\"reads\":[],\"web\":\"advisory and official sources only: OSV, GitHub advisories, NVD, and package registry pages\",\"webDomains\":[],\"depFiles\":[\"package.json\",\"package-lock.json\",\"npm-shrinkwrap.json\",\"pnpm-lock.yaml\",\"yarn.lock\",\"bun.lock\",\"bun.lockb\"],\"diffExclude\":[\"docs/**\",\"**/package-lock.json\",\"**/npm-shrinkwrap.json\",\"**/pnpm-lock.yaml\",\"**/yarn.lock\",\"**/bun.lock\",\"**/bun.lockb\"],\"verify\":false,\"models\":{\"deep\":{\"review\":\"opus\",\"verify\":\"sonnet\"},\"light\":{\"review\":\"sonnet\",\"verify\":\"opus\"}},\"scans\":{\"every\":[],\"deps\":[],\"full\":[],\"structure\":[],\"perf\":[]},\"gates\":{\"pr\":\"off\",\"commit\":\"off\",\"chunk\":\"choose\"},\"prComment\":false}.",
+      "default": {
+        "rubric": "docs/workflow/code-standards.md",
+        "performanceRubric": "docs/workflow/performance-standards.md",
+        "dataRubric": "docs/workflow/data-standards.md",
+        "dataEngines": [],
+        "languages": {},
+        "threatModel": "",
+        "hotPaths": "",
+        "performance": "deep",
+        "reads": [],
+        "web": "advisory and official sources only: OSV, GitHub advisories, NVD, and package registry pages",
+        "webDomains": [],
+        "depFiles": [
+          "package.json",
+          "package-lock.json",
+          "npm-shrinkwrap.json",
+          "pnpm-lock.yaml",
+          "yarn.lock",
+          "bun.lock",
+          "bun.lockb"
+        ],
+        "diffExclude": [
+          "docs/**",
+          "**/package-lock.json",
+          "**/npm-shrinkwrap.json",
+          "**/pnpm-lock.yaml",
+          "**/yarn.lock",
+          "**/bun.lock",
+          "**/bun.lockb"
+        ],
+        "verify": false,
+        "models": {
+          "deep": {
+            "review": "opus",
+            "verify": "sonnet"
+          },
+          "light": {
+            "review": "sonnet",
+            "verify": "opus"
+          }
+        },
+        "scans": {
+          "every": [],
+          "deps": [],
+          "full": [],
+          "structure": [],
+          "perf": []
+        },
+        "gates": {
+          "pr": "off",
+          "commit": "off",
+          "chunk": "choose"
+        },
+        "prComment": false
+      },
+      "properties": {
+        "rubric": {
+          "type": "string",
+          "description": "The rules the code reviewer checks code against, with the severity scale. Default: \"docs/workflow/code-standards.md\".",
+          "default": "docs/workflow/code-standards.md"
+        },
+        "performanceRubric": {
+          "type": "string",
+          "description": "The PERF- rules the performance pass checks, beside the rubric: work and data, databases, other services, screens, and shipping. Default: \"docs/workflow/performance-standards.md\". Why: Every pass read the whole rubric, and the performance rules were a quarter of it; on their own, the security and structure passes skip them, and the rubric stays under growth.largeDoc (2026-11-18).",
+          "default": "docs/workflow/performance-standards.md"
+        },
+        "dataRubric": {
+          "type": "string",
+          "description": "The DATA- rules the structure pass checks schemas, migrations, and data models against: names, keys, types, integrity, and the project's own database's conventions. Default: \"docs/workflow/data-standards.md\". Why: Freeorbit and Atlas NX each made their schemas with no shared conventions: mixed singular and plural names, unchecked text dates and flags, no row times (2026-11-21). A model reads as data structure, so the structure pass checks it; injection and personal data stay with security, indexes and migrations' cost with performance.",
+          "default": "docs/workflow/data-standards.md"
+        },
+        "dataEngines": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The databases the project uses, such as postgres or sqlite. wf docs sync writes each one's conventions from the kit into the data rubric, so a kit fix reaches the project. Default: [].",
+          "default": []
+        },
+        "languages": {
+          "type": "object",
+          "description": "Each language the code is in, such as rust, typescript, react, python, shell, lua, bicep, or terraform, with the globs of its files. wf docs sync writes each one's rubric; a review's passes read those its scope touches. wf docs languages suggests them. Default: {}.",
+          "default": {},
+          "additionalProperties": true
+        },
+        "threatModel": {
+          "type": "string",
+          "description": "The threat model a security review starts from; drafted at the first area's Step 3. Default: \"\".",
+          "default": ""
+        },
+        "hotPaths": {
+          "type": "string",
+          "description": "The hot-paths doc a performance review starts from: the budgets, how large the data gets, and each hot path's files; drafted at the first area's Step 3, beside the threat model. Default: \"\".",
+          "default": ""
+        },
+        "performance": {
+          "type": "string",
+          "enum": [
+            "deep",
+            "always",
+            "off"
+          ],
+          "description": "When the performance pass runs beside the security and structure passes. One of: \"deep\" every deep run, and a light run whose changes touch a hot path's files; \"always\" every run, light or deep; \"off\" never; the security and structure passes only. Default: \"deep\". Why: Security follows a value across trust boundaries and performance follows the work on a hot path, so they read the code differently and each is its own pass. A deep run reads everything, and a light run's change reaches a hot path only through its files, so the pass costs a light run nothing when the change cannot slow one (2026-11-17).",
+          "default": "deep"
+        },
+        "reads": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Docs the reviewer may read besides the rubric and the threat model; it searches the large ones. Default: [].",
+          "default": []
+        },
+        "web": {
+          "type": "string",
+          "description": "The web sources the reviewer may use, in words its prompt passes on, such as advisory databases; empty gives it no Web line, and the guard holds its hosts to review.webDomains. Default: \"advisory and official sources only: OSV, GitHub advisories, NVD, and package registry pages\".",
+          "default": "advisory and official sources only: OSV, GitHub advisories, NVD, and package registry pages"
+        },
+        "webDomains": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The hosts the reviewer's web fetches and searches may reach; the guard holds it, and a search names them in allowed_domains. Empty means the guard's own list. Default: [].",
+          "default": []
+        },
+        "depFiles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "A change to one of these, by file name, runs the dependency scans, and is code to the review gates even where review.diffExclude matches it. Default: [\"package.json\",\"package-lock.json\",\"npm-shrinkwrap.json\",\"pnpm-lock.yaml\",\"yarn.lock\",\"bun.lock\",\"bun.lockb\"].",
+          "default": [
+            "package.json",
+            "package-lock.json",
+            "npm-shrinkwrap.json",
+            "pnpm-lock.yaml",
+            "yarn.lock",
+            "bun.lock",
+            "bun.lockb"
+          ]
+        },
+        "diffExclude": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Globs a review leaves out of its scope and diff, and the kit's structure and performance scans out of what they measure, such as test fixtures, and what the review gates need no run for; lockfiles are left to the scanners, though the gates count a review.depFiles file as code. Default: [\"docs/**\",\"**/package-lock.json\",\"**/npm-shrinkwrap.json\",\"**/pnpm-lock.yaml\",\"**/yarn.lock\",\"**/bun.lock\",\"**/bun.lockb\"].",
+          "default": [
+            "docs/**",
+            "**/package-lock.json",
+            "**/npm-shrinkwrap.json",
+            "**/pnpm-lock.yaml",
+            "**/yarn.lock",
+            "**/bun.lock",
+            "**/bun.lockb"
+          ]
+        },
+        "verify": {
+          "type": "boolean",
+          "description": "Whether a third pass tries to disprove each draft finding, on the verify model, before the reviewer sees them. Off by default. Default: false. Why: The security and structure passes already cite evidence for every finding, and the reviewer decides each one; a third pass to disprove them costs another full read for few drops (2026-11-13: 17 drafts, all kept).",
+          "default": false
+        },
+        "models": {
+          "type": "object",
+          "description": "The model each review pass runs on, for a deep run and a light one. Default: {\"deep\":{\"review\":\"opus\",\"verify\":\"sonnet\"},\"light\":{\"review\":\"sonnet\",\"verify\":\"opus\"}}. Why: The deep pass reads whole files on the strongest model; verify always runs on a different model than the pass it checks, so one model's blind spot is not checked by itself.",
+          "default": {
+            "deep": {
+              "review": "opus",
+              "verify": "sonnet"
+            },
+            "light": {
+              "review": "sonnet",
+              "verify": "opus"
+            }
+          },
+          "properties": {
+            "deep": {
+              "type": "object",
+              "description": "A deep run's models. Default: {\"review\":\"opus\",\"verify\":\"sonnet\"}.",
+              "default": {
+                "review": "opus",
+                "verify": "sonnet"
+              },
+              "properties": {
+                "review": {
+                  "type": "string",
+                  "description": "The model a deep run's blind passes run on. Default: \"opus\".",
+                  "default": "opus"
+                },
+                "verify": {
+                  "type": "string",
+                  "description": "The model that verifies a deep run's draft findings, when review.verify is on. Default: \"sonnet\".",
+                  "default": "sonnet"
+                }
+              },
+              "additionalProperties": false
+            },
+            "light": {
+              "type": "object",
+              "description": "A light run's models. Default: {\"review\":\"sonnet\",\"verify\":\"opus\"}.",
+              "default": {
+                "review": "sonnet",
+                "verify": "opus"
+              },
+              "properties": {
+                "review": {
+                  "type": "string",
+                  "description": "The model a light run's blind passes run on. Default: \"sonnet\".",
+                  "default": "sonnet"
+                },
+                "verify": {
+                  "type": "string",
+                  "description": "The model that verifies a light run's draft findings, when review.verify is on. Default: \"opus\".",
+                  "default": "opus"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "scans": {
+          "type": "object",
+          "description": "Shell commands, run from the project root with SCAN (the output folder), FILES (the scope), KIT, PYTHON (the Python 3 to run a kit script with), WF_GIT (the git to run), and WF_EXCLUDE (review.diffExclude, as a JSON list of regular expressions) set. Default: {\"every\":[],\"deps\":[],\"full\":[],\"structure\":[],\"perf\":[]}.",
+          "default": {
+            "every": [],
+            "deps": [],
+            "full": [],
+            "structure": [],
+            "perf": []
+          },
+          "properties": {
+            "every": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              },
+              "description": "Scans every review runs, such as for secrets. Default: [].",
+              "default": []
+            },
+            "deps": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              },
+              "description": "Scans run when a dependency file changed, or in a full review. Default: [].",
+              "default": []
+            },
+            "full": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              },
+              "description": "Scans only a full review runs, such as fuzzing. Default: [].",
+              "default": []
+            },
+            "structure": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              },
+              "description": "Scans that report the code's structure for the structure pass. Default: [].",
+              "default": []
+            },
+            "perf": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              },
+              "description": "Scans that measure cost for the performance pass, such as performance lints or bundle sizes; run only when the pass runs. Default: [].",
+              "default": []
+            }
+          },
+          "additionalProperties": false
+        },
+        "gates": {
+          "type": "object",
+          "description": "Where a review must have run, beside chunk end. Default: {\"pr\":\"off\",\"commit\":\"off\",\"chunk\":\"choose\"}.",
+          "default": {
+            "pr": "off",
+            "commit": "off",
+            "chunk": "choose"
+          },
+          "properties": {
+            "pr": {
+              "type": "string",
+              "enum": [
+                "off",
+                "light",
+                "deep"
+              ],
+              "description": "The least review that must cover a pull request's head: \"off\", \"light\", or \"deep\". On, wf github sync writes the review workflow, which runs `wf review check` on each push, and the ruleset requires its review job. One of: \"off\" no check; the review stays at chunk end; \"light\" a pull request's head must be covered by a review run, light or deep, never a deferral; \"deep\" a pull request's head must be covered by a deep or full run. Default: \"off\". Why: A review held only at chunk end leaves a quick change and a push after the review unreviewed; a project that wants every pull request reviewed at its head has CI check the committed ledger, with no model in CI and no hook budget spent (the owner's call, 2026-12-21).",
+              "default": "off"
+            },
+            "commit": {
+              "type": "string",
+              "enum": [
+                "off",
+                "light",
+                "deep"
+              ],
+              "description": "The least review each code commit gets, from the commit skill: \"off\", \"light\", or \"deep\". On, the skill says whether the commits before were reviewed, commits, reviews the new commit at that depth, which covers those before it too, and commits the ledger alone after it: a model run of two to four passes per code commit, which costs as a chunk end's review does. A commit made by hand skips it; review.gates.pr catches it. One of: \"off\" no review at a commit; the review stays at chunk end and, with review.gates.pr, at each pull request; \"light\" the commit skill reviews each code commit with a light run, and commits the ledger after it; \"deep\" the commit skill reviews each code commit with a deep run, and commits the ledger after it. Default: \"off\". Why: A project that wants each change reviewed before the next is built on it reviews each commit; a review cannot run in a git hook's budget, so the commit skill holds it, the review runs on the commit just made, and the pull request gate catches a commit made by hand (the owner's calls, 2026-12-21).",
+              "default": "off"
+            },
+            "chunk": {
+              "type": "string",
+              "enum": [
+                "choose",
+                "light",
+                "deep"
+              ],
+              "description": "The least review a chunk end needs: \"choose\", the choice page as it was, where a deferral passes; or \"light\" or \"deep\", where the page offers that run and deeper ones, and `wf done chunk` passes no deferral. One of: \"choose\" the choice page offers every run, and a deferral passes the chunk end; \"light\" the chunk end needs a run, light or deeper; the choice page offers no deferral; \"deep\" the chunk end needs a deep or full run; the choice page offers only those. Default: \"choose\". Why: The choice page let a chunk end defer its review again and again, and one project had three light runs waiting and no deep run; a project that wants a depth at each chunk end sets it, and the page then offers that run and deeper ones only.",
+              "default": "choose"
+            }
+          },
+          "additionalProperties": false
+        },
+        "prComment": {
+          "type": "boolean",
+          "description": "One comment on each pull request, posted and then edited on each push by the review workflow: the last run, and tables of the findings fixed, closed by a decision, and still open, from the ledger against the base's. A fork's pull request gets none. With logs.ledgerKeep \"drop\", a verified finding is gone, so the comment lists it by ID only. Default: false. Why: A reviewer of a pull request saw neither what the review found nor what was done with it, and a project that reviewed in pull requests before the kit kept its findings in them; a comment, not the body, keeps the tables out of main's history (the owner's call, 2026-12-21).",
+          "default": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "ask": {
+      "type": "object",
+      "description": "Ask pages: what every page leaves out by default, and how the person is told an agent waits on one. Default: {\"off\":[],\"notify\":true,\"remind\":10,\"keep\":30,\"open\":\"auto\"}.",
+      "default": {
+        "off": [],
+        "notify": true,
+        "remind": 10,
+        "keep": 30,
+        "open": "auto"
+      },
+      "properties": {
+        "off": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Block kinds, question types, and page features every ask page leaves out, such as \"table\", \"form\", \"bulk\", \"followups\", \"notify\", or \"motion\". A page brings one back with its own \"on\". Default: [].",
+          "default": []
+        },
+        "notify": {
+          "type": "boolean",
+          "description": "Whether wf ask wait shows a desktop notification when an agent starts waiting on an ask page, through the ask-pages server; on by default where the machine has a notifier. A person may set it for themself in ~/.config/freeorbit-workflow/config.json, where the project leaves it out. Default: true. Why: The person often keeps the browser on another screen, or the pane tucked in the sidebar, and missed that the chat was waiting on a page until they read the whole reply (2026-11-17); a page's own notifications only worked once turned on, and only while a page was open.",
+          "default": true
+        },
+        "remind": {
+          "type": "number",
+          "description": "Minutes after which a page an agent still waits on is told once more; 0 for never. A person may set it for themself in ~/.config/freeorbit-workflow/config.json, where the project leaves it out. Default: 10. Why: Ten minutes is long enough that a person answering is not interrupted, and short enough that a page missed the first time does not hold a chunk for an hour.",
+          "default": 10
+        },
+        "keep": {
+          "type": "number",
+          "description": "Days an ask page that is answered, archived, or a finished status page is kept after anything last touched it; wf ask prune removes it then, and wf disk one not on a team server, never one an agent waits on. Default: 30. Why: wf disk removed the whole served folder each time it ran, ask pages, answers, and kept rounds with the test output, a page an agent still waited on included (2026-12-13). Thirty days matches how long the inbox shows an answered page.",
+          "default": 30
+        },
+        "open": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "pane",
+            "orca",
+            "system",
+            "print"
+          ],
+          "description": "Where wf ask open opens an ask page: auto picks by the harness (Orca's browser, Claude's desktop pane, or the system's browser), or one of them always, or print to open nothing, not even Claude's browser pane, and give the person the address. A person may set it for themself in ~/.config/freeorbit-workflow/config.json, where the project leaves it out. One of: \"auto\" Orca's browser tab in Orca, the browser pane in Claude's desktop app, else the system's browser; \"pane\" the agent opens it in Claude's desktop app's browser pane; \"orca\" a tab in Orca's built-in browser, for this worktree; \"system\" the system's default browser; \"print\" nothing opens, not even the browser pane; the address is printed for the person. Default: \"auto\". Why: A developer using Orca runs Claude Code in Orca's terminals, with no desktop browser pane, and Orca has a browser tab per worktree (2026-11-18); the kit picks by the harness so one skill step opens the page wherever the person is.",
+          "default": "auto"
+        }
+      },
+      "additionalProperties": false
+    },
+    "teamServer": {
+      "type": "object",
+      "description": "A team server the project's ask pages are published to as well, so a team working apart and its client answer them in one place (docs/features/team-server.md in the kit). Default: {\"url\":\"\",\"project\":\"\",\"tokenEnv\":\"WF_TEAM_TOKEN\"}.",
+      "default": {
+        "url": "",
+        "project": "",
+        "tokenEnv": "WF_TEAM_TOKEN"
+      },
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "The team server's address, https://…, which ask pages are published to as well, so the team and the client answer them from anywhere; empty, and the project works alone. Default: \"\".",
+          "default": ""
+        },
+        "project": {
+          "type": "string",
+          "description": "This project's key on the team server: lowercase letters, digits, and dashes. Default: \"\".",
+          "default": ""
+        },
+        "tokenEnv": {
+          "type": "string",
+          "description": "The environment variable holding your token for the team server, which your invite link gave once; the token itself is never in config. Default: \"WF_TEAM_TOKEN\". Why: The token is a person's own, from their invite link, so it lives in an environment variable or a gitignored .env, never in a committed file.",
+          "default": "WF_TEAM_TOKEN"
+        }
+      },
+      "additionalProperties": false
+    },
+    "design": {
+      "type": "object",
+      "description": "The design frames: where they live, how they are made, and the sizes they are checked at. Default: {\"source\":\"html\",\"doc\":\"docs/design/frames.md\",\"frames\":\"docs/design/frames\",\"review\":\"docs/design/review\",\"built\":\"docs/design/built\",\"samePicture\":{\"frames\":{\"hardMax\":100,\"softMax\":1500},\"built\":{\"hardMax\":100,\"softMax\":1500}},\"shared\":\"shared\",\"screens\":\"design/screens.md\",\"size\":[1280,800],\"check\":{\"sizes\":[[1280,800],[800,560]],\"page\":\".content\",\"skip\":\".overlay\",\"narrowBelow\":1100},\"font\":\"/usr/share/fonts/noto/NotoSans-Bold.ttf\",\"browser\":\"\",\"kinds\":{},\"base\":\"main\"}.",
+      "default": {
+        "source": "html",
+        "doc": "docs/design/frames.md",
+        "frames": "docs/design/frames",
+        "review": "docs/design/review",
+        "built": "docs/design/built",
+        "samePicture": {
+          "frames": {
+            "hardMax": 100,
+            "softMax": 1500
+          },
+          "built": {
+            "hardMax": 100,
+            "softMax": 1500
+          }
+        },
+        "shared": "shared",
+        "screens": "design/screens.md",
+        "size": [
+          1280,
+          800
+        ],
+        "check": {
+          "sizes": [
+            [
+              1280,
+              800
+            ],
+            [
+              800,
+              560
+            ]
+          ],
+          "page": ".content",
+          "skip": ".overlay",
+          "narrowBelow": 1100
+        },
+        "font": "/usr/share/fonts/noto/NotoSans-Bold.ttf",
+        "browser": "",
+        "kinds": {},
+        "base": "main"
+      },
+      "properties": {
+        "source": {
+          "type": "string",
+          "enum": [
+            "html",
+            "png"
+          ],
+          "description": "What the design frames are made as. One of: \"html\" frames are HTML the kit renders and checks; \"png\" pictures exported from a design tool, such as Figma. Default: \"html\". Why: Some designers draw in HTML beside the code, others only in a design tool; with png the exported pictures are the frames, and the storyboard and screen review work the same.",
+          "default": "html"
+        },
+        "doc": {
+          "type": "string",
+          "description": "The project's frames doc: its areas, shared pieces, shell, and look. Default: \"docs/design/frames.md\".",
+          "default": "docs/design/frames.md"
+        },
+        "frames": {
+          "type": "string",
+          "description": "The HTML frames, as <frames>/<area>/<section>/<frame>.html; unused with design.source png. Default: \"docs/design/frames\".",
+          "default": "docs/design/frames"
+        },
+        "review": {
+          "type": "string",
+          "description": "The frames' pictures, as <review>/<area>/<section>/<frame>.png: rendered from HTML, or exported from the design tool. Default: \"docs/design/review\".",
+          "default": "docs/design/review"
+        },
+        "built": {
+          "type": "string",
+          "description": "The built app's Default picture of each screen, as <built>/<area>/<screen>.png. wf screens --accept copies them while the board shows screenshots, and they are committed so CI's board sync uploads them. Default: \"docs/design/built\".",
+          "default": "docs/design/built"
+        },
+        "samePicture": {
+          "type": "object",
+          "description": "How far a picture drawn again may be from the kept one and still keep its file, in 4x4 blocks: frames for wf design render, built for the app's pictures wf screens --accept copies. Default: {\"frames\":{\"hardMax\":100,\"softMax\":1500},\"built\":{\"hardMax\":100,\"softMax\":1500}}. Why: Chromium draws letters a little differently on each machine, so a picture drawn on another computer differs in every line of text; compared in 4x4 blocks, 133 frames redrawn from unchanged sources stayed at or under 73 hard blocks and 834 soft ones (2026-12-17), and a 60x50 button is about 190. A project whose pictures still churn raises its limits.",
+          "default": {
+            "frames": {
+              "hardMax": 100,
+              "softMax": 1500
+            },
+            "built": {
+              "hardMax": 100,
+              "softMax": 1500
+            }
+          },
+          "properties": {
+            "frames": {
+              "type": "object",
+              "description": "A frame redrawn from sources git says are unchanged keeps its PNG within these. Default: {\"hardMax\":100,\"softMax\":1500}.",
+              "default": {
+                "hardMax": 100,
+                "softMax": 1500
+              },
+              "properties": {
+                "hardMax": {
+                  "type": "number",
+                  "description": "The most blocks with a channel's mean off by more than 32, or a row or column of the block by more than 96, a moved or added thing or a line, a frame may have and keep its PNG. Default: 100.",
+                  "default": 100
+                },
+                "softMax": {
+                  "type": "number",
+                  "description": "The most blocks with a channel's mean off by more than 12, a quiet recolour, a frame may have and keep its PNG. Default: 1500.",
+                  "default": 1500
+                }
+              },
+              "additionalProperties": false
+            },
+            "built": {
+              "type": "object",
+              "description": "An app's picture shot again keeps the one in design.built within these; nothing tells whether the app changed, so they alone decide. Default: {\"hardMax\":100,\"softMax\":1500}.",
+              "default": {
+                "hardMax": 100,
+                "softMax": 1500
+              },
+              "properties": {
+                "hardMax": {
+                  "type": "number",
+                  "description": "The most blocks with a channel's mean off by more than 32, or a row or column of the block by more than 96, an app's picture may have and keep the built one. Default: 100.",
+                  "default": 100
+                },
+                "softMax": {
+                  "type": "number",
+                  "description": "The most blocks with a channel's mean off by more than 12 an app's picture may have and keep the built one. Default: 1500.",
+                  "default": 1500
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "shared": {
+          "type": "string",
+          "description": "The folder under the frames that holds shared styles, not an area. Default: \"shared\".",
+          "default": "shared"
+        },
+        "screens": {
+          "type": "string",
+          "description": "Each area's screen list, under its docs folder. Default: \"design/screens.md\".",
+          "default": "design/screens.md"
+        },
+        "size": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "The window a frame is drawn in, [width, height]: its picture is this wide, and as tall as the page, never shorter. With design.source png, the width the frames are exported at and their least height; a website opens at it. Default: [1280,800]. Why: 1280 by 800 is a common laptop window and the size the Freeorbit frames were drawn and reviewed at; a frame is a still picture of one window.",
+          "default": [
+            1280,
+            800
+          ]
+        },
+        "check": {
+          "type": "object",
+          "description": "The frame checker, for HTML frames. Default: {\"sizes\":[[1280,800],[800,560]],\"page\":\".content\",\"skip\":\".overlay\",\"narrowBelow\":1100}.",
+          "default": {
+            "sizes": [
+              [
+                1280,
+                800
+              ],
+              [
+                800,
+                560
+              ]
+            ],
+            "page": ".content",
+            "skip": ".overlay",
+            "narrowBelow": 1100
+          },
+          "properties": {
+            "sizes": {
+              "type": "array",
+              "items": {
+                "type": "array"
+              },
+              "description": "Each window size the checker opens every frame at. Default: [[1280,800],[800,560]]. Why: The drawing size and a small window, 800 by 560, so a layout that only works wide is caught before the app is built (from Freeorbit's smallest-window story).",
+              "default": [
+                [
+                  1280,
+                  800
+                ],
+                [
+                  800,
+                  560
+                ]
+              ]
+            },
+            "page": {
+              "type": "string",
+              "description": "The page area, which scrolls up and down but never sideways. Default: \".content\".",
+              "default": ".content"
+            },
+            "skip": {
+              "type": "string",
+              "description": "Boxes inside this are not checked for clipping, such as a dialog's overlay. Default: \".overlay\".",
+              "default": ".overlay"
+            },
+            "narrowBelow": {
+              "type": "number",
+              "description": "Below this width, panes grow instead of scrolling, so a cut there is a fault. Default: 1100. Why: Wide frames draw a scrolling list as a pane cut at the bottom on purpose; below 1100 wide, panes grow instead, so a cut there is a fault.",
+              "default": 1100
+            }
+          },
+          "additionalProperties": false
+        },
+        "font": {
+          "type": "string",
+          "description": "The font for an annotated sheet's labels and numbers; when the file is not here, a bold font found on this computer, else ImageMagick's own. Default: \"/usr/share/fonts/noto/NotoSans-Bold.ttf\".",
+          "default": "/usr/share/fonts/noto/NotoSans-Bold.ttf"
+        },
+        "browser": {
+          "type": "string",
+          "description": "The browser the frame renderer, the frame checker, the annotator, and the web driver run. Empty finds Chromium or Chrome on the PATH, or in macOS's Applications folder. Default: \"\".",
+          "default": ""
+        },
+        "kinds": {
+          "type": "object",
+          "description": "The project's own kinds of mark on a question sheet, { name: { color, word, use } }, after the kit's five. Default: {}. Why: A mark's colour means one thing in every picture; the kit's five cover most questions, and a project adds its own rather than changing one.",
+          "default": {},
+          "additionalProperties": true
+        },
+        "base": {
+          "type": "string",
+          "description": "The project's base branch, which changes are measured from: the quick track's files, a check step's paths, ID clashes, the frames a change touched, and the branch CI caches are saved from. Default: \"main\".",
+          "default": "main"
+        }
+      },
+      "additionalProperties": false
+    },
+    "app": {
+      "type": "object",
+      "description": "How the agent runs and drives the app, for screenshots, the screen review, and the end-to-end tester. Default: {\"runner\":\"auto\",\"kind\":\"tauri\",\"doc\":\"\",\"name\":\"\",\"binary\":\"\",\"bundleId\":\"\",\"build\":\"\",\"sources\":[],\"vite\":{\"cwd\":\".\",\"command\":[\"pnpm\",\"vite\",\"--port\",\"1420\",\"--strictPort\"],\"url\":\"http://localhost:1420/\"},\"memoryMax\":\"1500M\",\"runtimeMaxSec\":900,\"inspectorPort\":9333,\"instanceEnv\":\"WF_APP_INSTANCE\",\"sizeEnv\":\"\",\"hooks\":\"\",\"try\":{\"command\":[\"pnpm\",\"tauri\",\"dev\"],\"home\":\"\"},\"databases\":{},\"web\":{\"url\":\"\",\"servers\":[],\"debugPort\":9444,\"size\":null,\"sizes\":{\"desktop\":[1440,900],\"tablet\":[768,1024],\"mobile\":[390,844]},\"headless\":true,\"sandbox\":true,\"reducedMotion\":false}}.",
+      "default": {
+        "runner": "auto",
+        "kind": "tauri",
+        "doc": "",
+        "name": "",
+        "binary": "",
+        "bundleId": "",
+        "build": "",
+        "sources": [],
+        "vite": {
+          "cwd": ".",
+          "command": [
+            "pnpm",
+            "vite",
+            "--port",
+            "1420",
+            "--strictPort"
+          ],
+          "url": "http://localhost:1420/"
+        },
+        "memoryMax": "1500M",
+        "runtimeMaxSec": 900,
+        "inspectorPort": 9333,
+        "instanceEnv": "WF_APP_INSTANCE",
+        "sizeEnv": "",
+        "hooks": "",
+        "try": {
+          "command": [
+            "pnpm",
+            "tauri",
+            "dev"
+          ],
+          "home": ""
+        },
+        "databases": {},
+        "web": {
+          "url": "",
+          "servers": [],
+          "debugPort": 9444,
+          "size": null,
+          "sizes": {
+            "desktop": [
+              1440,
+              900
+            ],
+            "tablet": [
+              768,
+              1024
+            ],
+            "mobile": [
+              390,
+              844
+            ]
+          },
+          "headless": true,
+          "sandbox": true,
+          "reducedMotion": false
+        }
+      },
+      "properties": {
+        "runner": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "systemd",
+            "process"
+          ],
+          "description": "How wf app runs the app and its servers in the background. One of: \"auto\" systemd user units where systemd-run --user works, else detached process groups, or process trees on Windows; \"systemd\" systemd user units; \"process\" detached process groups, or process trees on Windows. Default: \"auto\". Why: systemd units give the memory cap and the journal on Linux; macOS and Windows have no systemd, so auto falls back to process groups, or process trees on Windows, with the time limit kept and no memory cap.",
+          "default": "auto"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "tauri",
+            "web"
+          ],
+          "description": "What kind of app wf app drives, and so how it starts and reads it. One of: \"tauri\" a Tauri app: the debug binary and Vite, through WebKit's inspector; \"web\" a web app: the project's servers, then Chromium. Default: \"tauri\". Why: The kit's first project is a Tauri app; a web app says so with web, so neither is guessed from the files.",
+          "default": "tauri"
+        },
+        "doc": {
+          "type": "string",
+          "description": "The project's app-testing doc: its checks, test data, test services, and stubs. Default: \"\".",
+          "default": ""
+        },
+        "name": {
+          "type": "string",
+          "description": "Names the driver's units and its state folder, /tmp/<name>-agent, or on Windows %TEMP%\\<name>-agent. Default: \"\".",
+          "default": ""
+        },
+        "binary": {
+          "type": "string",
+          "description": "Tauri only: the debug binary, from the project root. Default: \"\".",
+          "default": ""
+        },
+        "bundleId": {
+          "type": "string",
+          "description": "Tauri only: the identifier the app's data folder is named after. Default: \"\".",
+          "default": ""
+        },
+        "build": {
+          "type": "string",
+          "description": "Tauri only: the shell command that builds the debug binary, such as cargo build -p app; wf screens runs it before it shoots, so an old build never fails every screen. Default: \"\". Why: Freeorbit shot two full deep runs, about 35 minutes, on a build made before a schema change, and every screen failed to start; a rebuild step in the skill was skipped twice (2026-11-20, 2026-11-21). A build the run does itself cannot be skipped, and an up-to-date one costs a few seconds.",
+          "default": ""
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Tauri only, without app.build: globs of the tracked files the binary is built from, such as **/*.rs and **/migrations/**; wf screens refuses a binary older than one, unless --stale-app. Default: [].",
+          "default": []
+        },
+        "vite": {
+          "type": "object",
+          "description": "Tauri only: how the driver starts Vite. Default: {\"cwd\":\".\",\"command\":[\"pnpm\",\"vite\",\"--port\",\"1420\",\"--strictPort\"],\"url\":\"http://localhost:1420/\"}.",
+          "default": {
+            "cwd": ".",
+            "command": [
+              "pnpm",
+              "vite",
+              "--port",
+              "1420",
+              "--strictPort"
+            ],
+            "url": "http://localhost:1420/"
+          },
+          "properties": {
+            "cwd": {
+              "type": "string",
+              "description": "The folder Vite runs in, from the project root. Default: \".\".",
+              "default": "."
+            },
+            "command": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The command that starts Vite, as a list of words. Default: [\"pnpm\",\"vite\",\"--port\",\"1420\",\"--strictPort\"].",
+              "default": [
+                "pnpm",
+                "vite",
+                "--port",
+                "1420",
+                "--strictPort"
+              ]
+            },
+            "url": {
+              "type": "string",
+              "description": "The address Vite serves, which the driver waits for. Default: \"http://localhost:1420/\".",
+              "default": "http://localhost:1420/"
+            }
+          },
+          "additionalProperties": false
+        },
+        "memoryMax": {
+          "type": "string",
+          "description": "The memory cap each unit the driver starts runs under. Default: \"1500M\". Why: A runaway page once used all of a VM's memory and froze the machine; 1500 MB holds a Tauri debug app with room, and the cap stops a loop before the desktop does.",
+          "default": "1500M"
+        },
+        "runtimeMaxSec": {
+          "type": "number",
+          "description": "Each unit stops itself after this many seconds, if a turn leaves it running. Default: 900. Why: An agent's app left running after a turn stops itself in 15 minutes, longer than any one test run.",
+          "default": 900
+        },
+        "inspectorPort": {
+          "type": "number",
+          "description": "Tauri only: instance N's WebKit inspector listens on this port plus N. Default: 9333.",
+          "default": 9333
+        },
+        "instanceEnv": {
+          "type": "string",
+          "description": "The variable that picks a second app instance, for parallel screen reviews. Default: \"WF_APP_INSTANCE\".",
+          "default": "WF_APP_INSTANCE"
+        },
+        "sizeEnv": {
+          "type": "string",
+          "description": "Tauri only: the variable the app reads its window size from, for start --size. Default: \"\".",
+          "default": ""
+        },
+        "hooks": {
+          "type": "string",
+          "description": "The project's module with prepare(ctx) and stop(ctx), run before the app starts and after it stops; wf try also reads scenarios(ctx), and asks, plan, and files if there. Default: \"\".",
+          "default": ""
+        },
+        "try": {
+          "type": "object",
+          "description": "How wf try opens the app for a person at a test scenario. Default: {\"command\":[\"pnpm\",\"tauri\",\"dev\"],\"home\":\"\"}.",
+          "default": {
+            "command": [
+              "pnpm",
+              "tauri",
+              "dev"
+            ],
+            "home": ""
+          },
+          "properties": {
+            "command": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The command that opens a Tauri app for a person, run from the project root with the scenario's folder as XDG_DATA_HOME. Default: [\"pnpm\",\"tauri\",\"dev\"].",
+              "default": [
+                "pnpm",
+                "tauri",
+                "dev"
+              ]
+            },
+            "home": {
+              "type": "string",
+              "description": "Where each scenario's throwaway folder goes, one folder a scenario; empty is ~/.cache/<app.name>-try. Default: \"\".",
+              "default": ""
+            }
+          },
+          "additionalProperties": false
+        },
+        "databases": {
+          "type": "object",
+          "description": "What `wf app db <name>` reads: for tauri a file under the app's data folder, `*` standing for the name; for web a psql address. Default: {}.",
+          "default": {},
+          "additionalProperties": true
+        },
+        "web": {
+          "type": "object",
+          "description": "Web only: the address, the servers, and the browser. Default: {\"url\":\"\",\"servers\":[],\"debugPort\":9444,\"size\":null,\"sizes\":{\"desktop\":[1440,900],\"tablet\":[768,1024],\"mobile\":[390,844]},\"headless\":true,\"sandbox\":true,\"reducedMotion\":false}.",
+          "default": {
+            "url": "",
+            "servers": [],
+            "debugPort": 9444,
+            "size": null,
+            "sizes": {
+              "desktop": [
+                1440,
+                900
+              ],
+              "tablet": [
+                768,
+                1024
+              ],
+              "mobile": [
+                390,
+                844
+              ]
+            },
+            "headless": true,
+            "sandbox": true,
+            "reducedMotion": false
+          },
+          "properties": {
+            "url": {
+              "type": "string",
+              "description": "The address Chromium opens. Default: \"\".",
+              "default": ""
+            },
+            "servers": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              },
+              "description": "The servers behind it, each { name, command, cwd?, url?, env? }; one with a url is waited for, and one already answering is used as it is. Default: [].",
+              "default": []
+            },
+            "debugPort": {
+              "type": "number",
+              "description": "Instance N's Chromium debugging port is this plus N. Default: 9444.",
+              "default": 9444
+            },
+            "size": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "number"
+              },
+              "description": "The viewport a run opens at; unset, the frame size (design.size). Default: null.",
+              "default": null
+            },
+            "sizes": {
+              "type": "object",
+              "description": "Named viewports for start --size and the size step, { name: [width, height] }. Default: {\"desktop\":[1440,900],\"tablet\":[768,1024],\"mobile\":[390,844]}. Why: A website is used at many widths; desktop, tablet, and mobile are common device sizes (a 1440-wide laptop, a portrait tablet, a 390-wide phone), and a project changes or adds its own.",
+              "default": {
+                "desktop": [
+                  1440,
+                  900
+                ],
+                "tablet": [
+                  768,
+                  1024
+                ],
+                "mobile": [
+                  390,
+                  844
+                ]
+              },
+              "additionalProperties": true
+            },
+            "headless": {
+              "type": "boolean",
+              "description": "Whether Chromium runs without a window. Default: true. Why: An agent reads the page and its pictures, not the screen, so a headless browser leaves the person's desktop alone; turn it off to watch a run.",
+              "default": true
+            },
+            "sandbox": {
+              "type": "boolean",
+              "description": "Whether the web driver's Chromium runs with its sandbox; turn it off only where the system forbids it. The design tools' renders always run without it. Default: true. Why: Chromium's sandbox keeps a page's code away from the computer; Ubuntu 24.04 runners forbid the user namespaces it needs, so CI turns it off there and nowhere else. It covers the web driver only.",
+              "default": true
+            },
+            "reducedMotion": {
+              "type": "boolean",
+              "description": "Whether pages read prefers-reduced-motion: reduce in a wf app start for a person; --reduced-motion or --motion overrides it for one start. A screen run follows screens.reducedMotion. Default: false. Why: A person trying the app sees its motion, as its users do; a start that takes pictures asks for reduced motion.",
+              "default": false
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "release": {
+      "type": "object",
+      "description": "Versions, tags, and the release workflows. Default: {\"doc\":\"\",\"commands\":{},\"workflows\":{\"build\":\"\",\"sign\":\"\",\"publish\":\"\"},\"prepare\":{\"preRelease\":true,\"stable\":true},\"notes\":\"changelog\",\"changelog\":\"CHANGELOG.md\",\"tagPrefix\":\"v\",\"preRelease\":\"-rc.\"}.",
+      "default": {
+        "doc": "",
+        "commands": {},
+        "workflows": {
+          "build": "",
+          "sign": "",
+          "publish": ""
+        },
+        "prepare": {
+          "preRelease": true,
+          "stable": true
+        },
+        "notes": "changelog",
+        "changelog": "CHANGELOG.md",
+        "tagPrefix": "v",
+        "preRelease": "-rc."
+      },
+      "properties": {
+        "doc": {
+          "type": "string",
+          "description": "The project's release runbook: its branches, keys, build, what runs where, and what comes after the tag, such as deploying it. Default: \"\".",
+          "default": ""
+        },
+        "commands": {
+          "type": "object",
+          "description": "Shell command prefixes for next, check, set, and verify; wf release appends the arguments. Without next, the kit's own lists the versions from the tags, by tagPrefix and preRelease. Default: {}.",
+          "default": {},
+          "additionalProperties": true
+        },
+        "workflows": {
+          "type": "object",
+          "description": "The workflows the release skill starts after the tag, by step. An empty one skips its step, such as a web app with no installers to sign. Default: {\"build\":\"\",\"sign\":\"\",\"publish\":\"\"}.",
+          "default": {
+            "build": "",
+            "sign": "",
+            "publish": ""
+          },
+          "properties": {
+            "build": {
+              "type": "string",
+              "description": "Runs on the tag push; empty, there is no build to watch. Default: \"\".",
+              "default": ""
+            },
+            "sign": {
+              "type": "string",
+              "description": "Signs the build and stages a draft release; empty, nothing is signed. Default: \"\".",
+              "default": ""
+            },
+            "publish": {
+              "type": "string",
+              "description": "Publishes the draft; empty, the release ends at the tag and the runbook's next step. Default: \"\".",
+              "default": ""
+            }
+          },
+          "additionalProperties": false
+        },
+        "prepare": {
+          "type": "object",
+          "description": "Which kinds of release go through step 3, a prepare pull request that sets the version and writes the notes. A kind set to false is verified on main and tagged from it: set does not run, no notes are drafted, and the files' version stays as it is. Default: {\"preRelease\":true,\"stable\":true}. Why: A prepare pull request puts the version and the notes through review before the tag; a project that deploys each pre-release for testing can tag those straight from main.",
+          "default": {
+            "preRelease": true,
+            "stable": true
+          },
+          "properties": {
+            "preRelease": {
+              "type": "boolean",
+              "description": "Pre-releases go through a prepare pull request; false tags them straight from main. Default: true.",
+              "default": true
+            },
+            "stable": {
+              "type": "boolean",
+              "description": "Stable versions go through a prepare pull request; false tags them straight from main. Default: true.",
+              "default": true
+            }
+          },
+          "additionalProperties": false
+        },
+        "notes": {
+          "type": "string",
+          "enum": [
+            "changelog",
+            "github"
+          ],
+          "description": "Where the release notes go; a github release is published on the releaser's yes. A kind release.prepare turns off puts its notes on the GitHub Release either way. The skill drafts them the same way in both. One of: \"changelog\" written under ## Unreleased in the prepare pull request; \"github\" published on the tag's GitHub Release after the tag. Default: \"changelog\". Why: Notes in the changelog travel with the code and are reviewed in the prepare pull request; a project that tags straight from main, or whose users read GitHub's releases, can keep them there instead.",
+          "default": "changelog"
+        },
+        "changelog": {
+          "type": "string",
+          "description": "The changelog the release notes are written in. Default: \"CHANGELOG.md\".",
+          "default": "CHANGELOG.md"
+        },
+        "tagPrefix": {
+          "type": "string",
+          "description": "A tag is <tagPrefix><version>. Default: \"v\".",
+          "default": "v"
+        },
+        "preRelease": {
+          "type": "string",
+          "description": "What a pre-release version holds, such as 0.2.0-rc.1. Default: \"-rc.\".",
+          "default": "-rc."
+        }
+      },
+      "additionalProperties": false
+    },
+    "e2e": {
+      "type": "object",
+      "description": "The blind end-to-end tester. Default: {\"testerModel\":\"sonnet\",\"journeysPerAgent\":8,\"reads\":[],\"evals\":null}.",
+      "default": {
+        "testerModel": "sonnet",
+        "journeysPerAgent": 8,
+        "reads": [],
+        "evals": null
+      },
+      "properties": {
+        "testerModel": {
+          "type": "string",
+          "description": "The model the e2e-tester runs on. Default: \"sonnet\". Why: Walking journeys and reading page text is steady, long work that Sonnet does well; every draft is replayed by the main session before it counts.",
+          "default": "sonnet"
+        },
+        "journeysPerAgent": {
+          "type": "number",
+          "description": "Journeys one tester walks, so its context stays small; more go to further testers, one after another. Default: 8. Why: About eight journeys filled a tester's context in the 2026-11-06 Uplink run (76k to 135k tokens a walk); more made later journeys less careful.",
+          "default": 8
+        },
+        "reads": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Docs the tester may read besides its area's own, such as the app-testing doc for the commands, the stubs, and the project's own app steps, such as moving a dev-only clock. Default: [].",
+          "default": []
+        },
+        "evals": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "The scripts the tester may run in the page, with wf app eval or a run's eval step, such as a picker stub. A <name> alone in quotes is filled with a file under .cache/e2e/, or a word of letters, digits, _ and -, or an IPv4 address; any other with a number. The guard refuses any other script; null leaves eval to the tester's prompt. Default: null.",
+          "default": null
+        }
+      },
+      "additionalProperties": false
+    },
+    "screens": {
+      "type": "object",
+      "description": "The screen review: which screens a change reaches, and how they are shot. Default: {\"scope\":\"\",\"scenarios\":\"\",\"build\":\"\",\"stress\":{},\"narrow\":\"\",\"readerModel\":\"sonnet\",\"sample\":24,\"reducedMotion\":true,\"runs\":{\"review\":{\"show\":\"auto\",\"jobs\":8},\"build\":{\"show\":\"auto\",\"jobs\":8}}}.",
+      "default": {
+        "scope": "",
+        "scenarios": "",
+        "build": "",
+        "stress": {},
+        "narrow": "",
+        "readerModel": "sonnet",
+        "sample": 24,
+        "reducedMotion": true,
+        "runs": {
+          "review": {
+            "show": "auto",
+            "jobs": 8
+          },
+          "build": {
+            "show": "auto",
+            "jobs": 8
+          }
+        }
+      },
+      "properties": {
+        "scope": {
+          "type": "string",
+          "description": "The project's module whose lists({ root, config, state, screens, trace }) gives the light and deep lists, and may give targeted, the deep screens the changed part of a shared file reaches, with untraced, the changed files it could not narrow; then wf screens --targeted takes those. trace is true when the kit will read the two. What changed since a mark includes the working tree and untracked files, as git diff --name-only <mark> and git ls-files --others --exclude-standard give. Default: \"\".",
+          "default": ""
+        },
+        "scenarios": {
+          "type": "string",
+          "description": "A shell command that prints the test-data scenario names, one a line. Default: \"\".",
+          "default": ""
+        },
+        "build": {
+          "type": "string",
+          "description": "A shell command run once before a run shoots, such as building the test-data tool. Default: \"\".",
+          "default": ""
+        },
+        "stress": {
+          "type": "object",
+          "description": "The stress look: data attributes put on the page's root element, such as { \"appearance\": \"light\" }. Empty: no stress look, and --stress stops. Default: {}.",
+          "default": {},
+          "additionalProperties": true
+        },
+        "narrow": {
+          "type": "string",
+          "description": "The narrow viewport, shot as the whole page, such as \"800x560\". Empty: no narrow picture, and --narrow stops. Default: \"\".",
+          "default": ""
+        },
+        "readerModel": {
+          "type": "string",
+          "description": "The model the screen-reader agent runs on. Default: \"sonnet\". Why: Reading a picture pair for differences is triage the main session checks; Sonnet does it well for less, and the main session reads every flag in full.",
+          "default": "sonnet"
+        },
+        "sample": {
+          "type": "number",
+          "description": "The most screens a sample run takes: wf screens --sample @<file>, a short list the agent picks from the deep list, a few from each group the change could move. The screens it leaves stay due. Default: 24. Why: A sample is a quick look before a deep run of hundreds of screens (Freeorbit, 419 at chunk end, 2026-12-06); 24 is about two minutes at the 5 to 7 seconds a screen its log shows, and one reader's brief.",
+          "default": 24
+        },
+        "reducedMotion": {
+          "type": "boolean",
+          "description": "Whether a web app's pictures are taken with prefers-reduced-motion: reduce, so none catches a move mid-way. The project's CSS must honour it. Default: true. Why: A picture is taken about half a second after a page settles, which can catch a row rising or a shimmer moving, so a screen with motion looked changed on every run (2026-12-03). With its motion off the screen is the same each run, and the app needs no code that knows the kit.",
+          "default": true
+        },
+        "runs": {
+          "type": "object",
+          "description": "Where each kind of screen run shows its apps, and how many at once: review for a chunk-end --light, --targeted, or --deep run and for a sample, build for named screens, --chunk, or --all. Default: {\"review\":{\"show\":\"auto\",\"jobs\":8},\"build\":{\"show\":\"auto\",\"jobs\":8}}. Why: A chunk-end review shoots many screens and is read from its pictures, while a build-time check is often watched as it runs (Atlas NX, 2026-11-10; Freeorbit, 2026-11-16), so each kind says where it shows and how many at once. One word for where, in place of headless, a display, and --jobs 1, so no setting is silently ignored for an app it does not fit.",
+          "default": {
+            "review": {
+              "show": "auto",
+              "jobs": 8
+            },
+            "build": {
+              "show": "auto",
+              "jobs": 8
+            }
+          },
+          "properties": {
+            "review": {
+              "type": "object",
+              "description": "A chunk-end --light, --targeted, or --deep run, and a sample. Default: {\"show\":\"auto\",\"jobs\":8}.",
+              "default": {
+                "show": "auto",
+                "jobs": 8
+              },
+              "properties": {
+                "show": {
+                  "type": "string",
+                  "enum": [
+                    "screen",
+                    "virtual",
+                    "headless",
+                    "auto"
+                  ],
+                  "description": "Where the run's apps show. --show overrides it for one run. One of: \"screen\" one app, on the person's screen, to watch; \"virtual\" each app on its own KWin virtual display, off the person's screen; \"headless\" a web app's browser with no window; \"auto\" headless for a web app, virtual for any other. Default: \"auto\".",
+                  "default": "auto"
+                },
+                "jobs": {
+                  "type": "number",
+                  "description": "At most this many apps at once, held to the number of cores, with virtual or headless. With screen it is always one. --jobs overrides it for one run. Default: 8. Why: Eight apps at once measured fastest on an 8-core machine (2026-11-09: 8 and 10 tied); more only adds memory.",
+                  "default": 8
+                }
+              },
+              "additionalProperties": false
+            },
+            "build": {
+              "type": "object",
+              "description": "Named screens, --chunk, or --all, while building. Default: {\"show\":\"auto\",\"jobs\":8}.",
+              "default": {
+                "show": "auto",
+                "jobs": 8
+              },
+              "properties": {
+                "show": {
+                  "type": "string",
+                  "enum": [
+                    "screen",
+                    "virtual",
+                    "headless",
+                    "auto"
+                  ],
+                  "description": "Where the run's apps show. --show overrides it for one run. One of: \"screen\" one app, on the person's screen, to watch; \"virtual\" each app on its own KWin virtual display, off the person's screen; \"headless\" a web app's browser with no window; \"auto\" headless for a web app, virtual for any other. Default: \"auto\".",
+                  "default": "auto"
+                },
+                "jobs": {
+                  "type": "number",
+                  "description": "At most this many apps at once, held to the number of cores, with virtual or headless. With screen it is always one. --jobs overrides it for one run. Default: 8. Why: Eight apps at once measured fastest on an 8-core machine (2026-11-09: 8 and 10 tied); more only adds memory.",
+                  "default": 8
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "headless": {
+          "deprecated": true,
+          "description": "Retired: the kit no longer reads it, so it does nothing; take it out when convenient."
+        },
+        "jobsMax": {
+          "deprecated": true,
+          "description": "Retired: the kit no longer reads it, so it does nothing; take it out when convenient."
+        },
+        "display": {
+          "deprecated": true,
+          "description": "Retired: the kit no longer reads it, so it does nothing; take it out when convenient."
+        }
+      },
+      "additionalProperties": false
+    },
+    "disk": {
+      "type": "object",
+      "description": "The disk check: when it cleans, and what. Default: {\"minimumGb\":0,\"leftovers\":[\".cache/view\",\"target/tmp\"],\"recreate\":[\".cache/view\"],\"incremental\":[\"target/debug/incremental\",\"target/release/incremental\"],\"incrementalBelowGb\":10,\"stale\":{\"days\":7,\"units\":[\"target/debug/build/*/????????????????\",\"target/release/build/*/????????????????\"],\"files\":[\"target/debug/deps\",\"target/release/deps\"],\"dirs\":[]},\"busy\":[\"cargo\",\"rustc\"],\"report\":[\"target\",\"node_modules\",\".git\"]}.",
+      "default": {
+        "minimumGb": 0,
+        "leftovers": [
+          ".cache/view",
+          "target/tmp"
+        ],
+        "recreate": [
+          ".cache/view"
+        ],
+        "incremental": [
+          "target/debug/incremental",
+          "target/release/incremental"
+        ],
+        "incrementalBelowGb": 10,
+        "stale": {
+          "days": 7,
+          "units": [
+            "target/debug/build/*/????????????????",
+            "target/release/build/*/????????????????"
+          ],
+          "files": [
+            "target/debug/deps",
+            "target/release/deps"
+          ],
+          "dirs": []
+        },
+        "busy": [
+          "cargo",
+          "rustc"
+        ],
+        "report": [
+          "target",
+          "node_modules",
+          ".git"
+        ]
+      },
+      "properties": {
+        "minimumGb": {
+          "type": "number",
+          "description": "0 cleans each time the check runs, incremental data only when short; a number of GB cleans only below that much free space. Default: 0. Why: Cleaning only below 10 GB let 19 GB of old build units sit on a disk with room to spare, and forcing a clean took npx wf disk 10000; the owner chose to clean each time the check runs (Freeorbit, 2026-12-01). A project that wants the old gate sets a number.",
+          "default": 0
+        },
+        "leftovers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Step 1: test output nothing uses again. Default: [\".cache/view\",\"target/tmp\"].",
+          "default": [
+            ".cache/view",
+            "target/tmp"
+          ]
+        },
+        "recreate": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Leftover folders made again, empty, after step 1. Default: [\".cache/view\"].",
+          "default": [
+            ".cache/view"
+          ]
+        },
+        "incremental": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Step 3: incremental build data, only when space is short. Default: [\"target/debug/incremental\",\"target/release/incremental\"].",
+          "default": [
+            "target/debug/incremental",
+            "target/release/incremental"
+          ]
+        },
+        "incrementalBelowGb": {
+          "type": "number",
+          "description": "With no minimum, step 3 runs only below this much free space. Default: 10. Why: Removing incremental data makes the next build slower, so with no minimum the check runs it only when space is short; the owner chose to clean each time, not to slow every build after it (Freeorbit, 2026-12-02).",
+          "default": 10
+        },
+        "stale": {
+          "type": "object",
+          "description": "Step 2: build output untouched for a while. Default: {\"days\":7,\"units\":[\"target/debug/build/*/????????????????\",\"target/release/build/*/????????????????\"],\"files\":[\"target/debug/deps\",\"target/release/deps\"],\"dirs\":[]}.",
+          "default": {
+            "days": 7,
+            "units": [
+              "target/debug/build/*/????????????????",
+              "target/release/build/*/????????????????"
+            ],
+            "files": [
+              "target/debug/deps",
+              "target/release/deps"
+            ],
+            "dirs": []
+          },
+          "properties": {
+            "days": {
+              "type": "number",
+              "description": "A unit or file untouched this many days is stale. Default: 7. Why: A dependency change leaves old binaries behind under new names; a week keeps what any current branch still links, judged by when a file was last read or written, since cargo reads a unit it reuses without writing it, and cargo rebuilds the rest from local sources.",
+              "default": 7
+            },
+            "units": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Build unit folders step 2 removes whole, as paths whose segments may hold * and ?; cargo 1.100 keeps each unit in target/<profile>/build/<crate>/<hash>/. Default: [\"target/debug/build/*/????????????????\",\"target/release/build/*/????????????????\"].",
+              "default": [
+                "target/debug/build/*/????????????????",
+                "target/release/build/*/????????????????"
+              ]
+            },
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Folders whose loose files step 2 removes one by one, as cargo laid them out before 1.100. Default: [\"target/debug/deps\",\"target/release/deps\"].",
+              "default": [
+                "target/debug/deps",
+                "target/release/deps"
+              ]
+            },
+            "dirs": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The old name of disk.stale.files, still read. Default: [].",
+              "default": []
+            }
+          },
+          "additionalProperties": false
+        },
+        "busy": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Processes that mean a build is running, so steps 2 and 3 wait. Default: [\"cargo\",\"rustc\"].",
+          "default": [
+            "cargo",
+            "rustc"
+          ]
+        },
+        "report": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Folders listed with their sizes when the disk is still short. Default: [\"target\",\"node_modules\",\".git\"].",
+          "default": [
+            "target",
+            "node_modules",
+            ".git"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "github": {
+      "type": "object",
+      "description": "What GitHub holds: the plan, the files wf github sync writes, and the ruleset it prints. Default: {\"plan\":\"free\",\"public\":false,\"repo\":\"\",\"prTemplate\":false,\"issueTemplates\":false,\"codeowners\":false,\"checkWorkflow\":false,\"dependabot\":false,\"blankIssues\":false,\"discussions\":false,\"labels\":[],\"check\":{\"command\":\"\",\"setup\":[],\"timeout\":20,\"groups\":{}},\"adminBypass\":false}.",
+      "default": {
+        "plan": "free",
+        "public": false,
+        "repo": "",
+        "prTemplate": false,
+        "issueTemplates": false,
+        "codeowners": false,
+        "checkWorkflow": false,
+        "dependabot": false,
+        "blankIssues": false,
+        "discussions": false,
+        "labels": [],
+        "check": {
+          "command": "",
+          "setup": [],
+          "timeout": 20,
+          "groups": {}
+        },
+        "adminBypass": false
+      },
+      "properties": {
+        "plan": {
+          "type": "string",
+          "enum": [
+            "free",
+            "pro",
+            "team",
+            "enterprise"
+          ],
+          "description": "The hosting plan, which decides whether GitHub can hold the branch rules. One of: \"free\" rulesets and branch protection on a public repository only; \"pro\" rulesets on private repositories too, for one person; \"team\" rulesets on private repositories too, for an organization; \"enterprise\" as team, for an enterprise. Default: \"free\". Why: Rulesets and branch protection need a public repository or a paid plan, so the plan decides whether main is held by GitHub or only by the local git hooks.",
+          "default": "free"
+        },
+        "public": {
+          "type": "boolean",
+          "description": "Whether the repository is public, which also lets a free plan hold rulesets. Default: false.",
+          "default": false
+        },
+        "repo": {
+          "type": "string",
+          "description": "The repository as owner/name, such as \"freeorbit/freeorbit\", which the issue forms' links to Discussions and private security reports point at, and wf github labels changes. Default: \"\".",
+          "default": ""
+        },
+        "prTemplate": {
+          "type": "boolean",
+          "description": "Write the pull request template, with its sign-off lines. Default: false.",
+          "default": false
+        },
+        "issueTemplates": {
+          "type": "boolean",
+          "description": "Write the issue forms, a story and a bug, each with the areas to pick from, and the issue chooser's config.yml unless the project wrote its own; on a public repository, turn on private vulnerability reporting, which its security link opens. Default: false.",
+          "default": false
+        },
+        "codeowners": {
+          "type": "boolean",
+          "description": "Write CODEOWNERS from the people and their roles. Default: false.",
+          "default": false
+        },
+        "checkWorkflow": {
+          "type": "boolean",
+          "description": "Write the check workflow, which runs github.check on each pull request. Default: false. Why: Off by default: private Actions minutes are capped on the free plan, and a full check can need a whole toolchain; the local gates run it before every pull request.",
+          "default": false
+        },
+        "dependabot": {
+          "type": "boolean",
+          "description": "Write the Dependabot config. Default: false.",
+          "default": false
+        },
+        "blankIssues": {
+          "type": "boolean",
+          "description": "Let someone open a blank issue beside the forms. Default: false. Why: Off: a form asks for what someone needs to act on an issue, such as the steps and the story it breaks, which a blank issue skips.",
+          "default": false
+        },
+        "discussions": {
+          "type": "boolean",
+          "description": "Link the repository's Discussions from the issue chooser, for questions; turn Discussions on in the repository's settings first. Default: false.",
+          "default": false
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "Labels wf github labels makes besides the issue forms' bug and story: { name, color, description? }, such as { \"name\": \"data\", \"color\": \"0e8a16\", \"description\": \"Wrong or missing data\" }; a name here wins over the forms'. Default: [].",
+          "default": []
+        },
+        "check": {
+          "type": "object",
+          "description": "The check workflow's command and the shell steps before it. Default: {\"command\":\"\",\"setup\":[],\"timeout\":20,\"groups\":{}}.",
+          "default": {
+            "command": "",
+            "setup": [],
+            "timeout": 20,
+            "groups": {}
+          },
+          "properties": {
+            "command": {
+              "type": "string",
+              "description": "The command the check workflow runs, such as npx wf check, npx wf check --slow, or npx wf check --all. Default: \"\".",
+              "default": ""
+            },
+            "setup": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Shell steps before it, such as installing a toolchain; another Node goes in a folder of its own, added to $GITHUB_PATH, not over the runner's. Default: [].",
+              "default": []
+            },
+            "timeout": {
+              "type": "number",
+              "description": "Minutes each job of the check workflow may run before GitHub stops it, when check groups are on; a group may set its own. Default: 20. Why: The measured groups finished in under three minutes (2026-12-03), so twenty stops only a stuck job, long before GitHub's own six hours.",
+              "default": 20
+            },
+            "groups": {
+              "type": "object",
+              "description": "Each check group's own settings, by the name its steps give as group: setup (shell steps only its job runs), apt (system packages its job installs), aptCache (true keeps their downloads in a cache), cache (build caches, such as [\"cargo\"], saved by a push to design.base and read by each pull request), and timeout (minutes). Default: {}.",
+              "default": {},
+              "additionalProperties": true
+            }
+          },
+          "additionalProperties": false
+        },
+        "adminBypass": {
+          "type": "boolean",
+          "description": "Let organization admins merge a pull request past the ruleset, never push, for a team whose only reviewer would otherwise approve their own. Default: false. Why: GitHub never lets an author approve their own pull request, so a team with one reviewer could not merge that reviewer's work; init turns it on only then. It names organization admins, so it fits an organization's repository, and it lets them merge a pull request, never push.",
+          "default": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "tracks": {
+      "type": "object",
+      "description": "The quick, chunk, and area tracks that wf ready and wf done check. Default: {\"check\":\"\",\"fullCheck\":\"\",\"quickPaths\":[\"docs/**\",\"**/*.md\",\"tools/**\",\".claude/**\",\".opencode/**\",\".workflow/**\",\".github/**\"],\"notQuick\":[\"docs/**/test-data/**\"]}.",
+      "default": {
+        "check": "",
+        "fullCheck": "",
+        "quickPaths": [
+          "docs/**",
+          "**/*.md",
+          "tools/**",
+          ".claude/**",
+          ".opencode/**",
+          ".workflow/**",
+          ".github/**"
+        ],
+        "notQuick": [
+          "docs/**/test-data/**"
+        ]
+      },
+      "properties": {
+        "check": {
+          "type": "string",
+          "description": "The project's quick check, for the quick track. Default: \"\".",
+          "default": ""
+        },
+        "fullCheck": {
+          "type": "string",
+          "description": "The project's whole check, for the chunk track, run before its pull request. npx wf check --all runs every step; npx wf check --slow runs a step with paths only when the branch changed one. Default: \"\".",
+          "default": ""
+        },
+        "quickPaths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "A quick change stays within these paths; one that reaches further is a chunk. Default: [\"docs/**\",\"**/*.md\",\"tools/**\",\".claude/**\",\".opencode/**\",\".workflow/**\",\".github/**\"]. Why: Docs, tools, and the workflow's own files change no story or screen, so a fix there needs no chunk start, review, or screen check; anything else is a chunk.",
+          "default": [
+            "docs/**",
+            "**/*.md",
+            "tools/**",
+            ".claude/**",
+            ".opencode/**",
+            ".workflow/**",
+            ".github/**"
+          ]
+        },
+        "notQuick": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Paths inside the quick ones that still make a change a chunk, as do the story files. Default: [\"docs/**/test-data/**\"]. Why: A test-data spec is a doc, but the generator's stamp test reads it, so a one-cell edit there failed the full check (2026-11-10, Freeorbit PR #94); such a change takes the chunk track.",
+          "default": [
+            "docs/**/test-data/**"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "check": {
+      "type": "object",
+      "description": "The project's checks for wf check. Default: {\"steps\":[],\"logs\":\".cache/check\"}.",
+      "default": {
+        "steps": [],
+        "logs": ".cache/check"
+      },
+      "properties": {
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "The checks, in order: { name, command, slow?, paths?, group? }. A step's group puts it in one parallel job of the check workflow; a step with none is in rest. A slow step runs only with --all or --slow. A step with paths, globs such as [\"infra/**\"], runs only when the branch changes a matching file since its merge-base with design.base, or prints SKIP. --all runs it, as does a clone with no base, and --slow in CI outside a pull request, saying why. Outside CI, one that passed before with the same inputs is not run again, unless --fresh is given. Default: []. Why: Each project's checks differ by stack, so the kit runs the list and the project names its steps; slow ones wait for --all so a check while working stays quick.",
+          "default": []
+        },
+        "logs": {
+          "type": "string",
+          "description": "Where each step's output is saved, with each step's last time and the passes wf check remembers. Default: \".cache/check\".",
+          "default": ".cache/check"
+        }
+      },
+      "additionalProperties": false
+    },
+    "lanes": {
+      "type": "object",
+      "description": "Lanes split one chunk so a front-end and a back-end developer build at once, against a shared contract. Default: {\"names\":[\"contract\",\"fe\",\"be\",\"integration\"],\"contract\":{\"file\":\"\",\"check\":\"\",\"mock\":\"\",\"breaking\":\"\"}}.",
+      "default": {
+        "names": [
+          "contract",
+          "fe",
+          "be",
+          "integration"
+        ],
+        "contract": {
+          "file": "",
+          "check": "",
+          "mock": "",
+          "breaking": ""
+        }
+      },
+      "properties": {
+        "names": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The lane names a chunk row may end in, such as CH-01-fe. Default: [\"contract\",\"fe\",\"be\",\"integration\"]. Why: A contract first, then the front end and the back end at once, then integration: the order that lets two developers build one chunk without waiting on each other.",
+          "default": [
+            "contract",
+            "fe",
+            "be",
+            "integration"
+          ]
+        },
+        "contract": {
+          "type": "object",
+          "description": "The API contract the lanes share. Default: {\"file\":\"\",\"check\":\"\",\"mock\":\"\",\"breaking\":\"\"}.",
+          "default": {
+            "file": "",
+            "check": "",
+            "mock": "",
+            "breaking": ""
+          },
+          "properties": {
+            "file": {
+              "type": "string",
+              "description": "The contract file, such as an OpenAPI document; it has one writer at a time. Default: \"\".",
+              "default": ""
+            },
+            "check": {
+              "type": "string",
+              "description": "A shell command that fails when the contract is not valid; every lane's wf done runs it. Default: \"\".",
+              "default": ""
+            },
+            "mock": {
+              "type": "string",
+              "description": "A shell command that serves a mock of the contract from the synthetic test data, for the front-end lane. Default: \"\".",
+              "default": ""
+            },
+            "breaking": {
+              "type": "string",
+              "description": "A shell command that fails when the contract breaks the base branch's, such as a removed field; a breaking change needs both specialties' agreement. Default: \"\".",
+              "default": ""
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "branches": {
+      "type": "object",
+      "description": "The branch rules the git hooks hold. Default: {\"protected\":[\"main\",\"release/\\\\d+\\\\.\\\\d+\"],\"slugMax\":40,\"pattern\":\"\"}.",
+      "default": {
+        "protected": [
+          "main",
+          "release/\\d+\\.\\d+"
+        ],
+        "slugMax": 40,
+        "pattern": ""
+      },
+      "properties": {
+        "protected": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Branches nothing is committed or pushed to directly, as patterns matched whole. Default: [\"main\",\"release/\\\\d+\\\\.\\\\d+\"]. Why: The base stays releasable and a release line takes only fixes, so both change only through pull requests (branches.md).",
+          "default": [
+            "main",
+            "release/\\d+\\.\\d+"
+          ]
+        },
+        "slugMax": {
+          "type": "number",
+          "description": "A branch's slug, after its scope, is at most this many characters. Default: 40. Why: Forty characters keeps a branch name readable in a list and a prompt.",
+          "default": 40
+        },
+        "pattern": {
+          "type": "string",
+          "description": "A branch name, as a pattern matched whole with named groups: scope, user, ref, and slug. A scope must be one of `scopes`, and a slug is lowercase words joined by hyphens. Empty keeps <scope>/<slug>. Default: \"\". Why: Most projects take the kit's names; one that already names branches its own way, with tools that read them, keeps its names rather than renaming its history.",
+          "default": ""
+        }
+      },
+      "additionalProperties": false
+    },
+    "commits": {
+      "type": "object",
+      "description": "How the commit and pull-request skills write a subject. Default: {\"subject\":\"{scope}: \"}.",
+      "default": {
+        "subject": "{scope}: "
+      },
+      "properties": {
+        "subject": {
+          "type": "string",
+          "description": "The subject's lead, before what changed, around {scope}, such as \"{scope}: \". Default: \"{scope}: \". Why: A subject that starts with the part of the project it changes reads at a glance in the log.",
+          "default": "{scope}: "
+        }
+      },
+      "additionalProperties": false
+    },
+    "ai": {
+      "type": "object",
+      "description": "The agent tools the team uses. Default: {\"tools\":[\"claude\",\"opencode\"]}.",
+      "default": {
+        "tools": [
+          "claude",
+          "opencode"
+        ]
+      },
+      "properties": {
+        "tools": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "claude",
+              "opencode",
+              "codex"
+            ]
+          },
+          "description": "The agent tools the team uses. wf ai:sync writes OpenCode's files and Codex's only while each is listed. Any of: \"claude\" Claude Code; \"opencode\" OpenCode, whose agent and command files wf ai:sync writes; \"codex\" Codex, whose skill stubs in .agents/skills wf ai:sync writes. Default: [\"claude\",\"opencode\"]. Why: Claude Code reads the kit's plugins directly; OpenCode needs generated agent and command files, and Codex a stub per skill, which only a team using each should carry.",
+          "default": [
+            "claude",
+            "opencode"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "hooks": {
+      "type": "object",
+      "description": "The kit's hooks: the Claude Code guard, and the git hooks' chained runner. Default: {\"blindness\":true,\"chain\":\"\"}.",
+      "default": {
+        "blindness": true,
+        "chain": ""
+      },
+      "properties": {
+        "blindness": {
+          "type": "boolean",
+          "description": "The guard keeps the blind agents to what their prompts allow. Default: true. Why: A blind agent's finding counts only if it did not see what it judges, so the guard holds each to its prompt's reads (audit W-08); off is for mending the guard itself.",
+          "default": true
+        },
+        "chain": {
+          "type": "string",
+          "description": "A git hook runner the project already uses, run after the kit's branch check passes: \"pre-commit\", \"lefthook\", or a folder in the project that holds one script per hook, such as \".husky\". Empty runs none. Default: \"\". Why: Pointing git at the kit's hooks turns any other runner's hooks off; naming the runner here keeps its checks running after the kit's.",
+          "default": ""
+        }
+      },
+      "additionalProperties": false
+    },
+    "growth": {
+      "type": "object",
+      "description": "How doc:facts measures the instructions and docs an agent loads. Default: {\"always\":[\"AGENTS.md\"],\"prompts\":[\".claude/skills/*/SKILL.md\",\".claude/agents/*.md\"],\"docs\":[\"docs/**/*.md\"],\"notDocs\":[\"docs/research/**\"],\"largeDoc\":15000,\"largePrompt\":10000}.",
+      "default": {
+        "always": [
+          "AGENTS.md"
+        ],
+        "prompts": [
+          ".claude/skills/*/SKILL.md",
+          ".claude/agents/*.md"
+        ],
+        "docs": [
+          "docs/**/*.md"
+        ],
+        "notDocs": [
+          "docs/research/**"
+        ],
+        "largeDoc": 15000,
+        "largePrompt": 10000
+      },
+      "properties": {
+        "always": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Files every chat loads, such as AGENTS.md. Default: [\"AGENTS.md\"].",
+          "default": [
+            "AGENTS.md"
+          ]
+        },
+        "prompts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Skill and agent prompts. Default: [\".claude/skills/*/SKILL.md\",\".claude/agents/*.md\"].",
+          "default": [
+            ".claude/skills/*/SKILL.md",
+            ".claude/agents/*.md"
+          ]
+        },
+        "docs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The docs counted. Default: [\"docs/**/*.md\"].",
+          "default": [
+            "docs/**/*.md"
+          ]
+        },
+        "notDocs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Docs left out of the count, such as research. Default: [\"docs/research/**\"].",
+          "default": [
+            "docs/research/**"
+          ]
+        },
+        "largeDoc": {
+          "type": "number",
+          "description": "A doc over this many bytes is large, read by section. Default: 15000. Why: 15,000 bytes is about 4,000 tokens, the point where reading a doc whole costs more than searching it.",
+          "default": 15000
+        },
+        "largePrompt": {
+          "type": "number",
+          "description": "A prompt over this many bytes is large, to be split. Default: 10000. Why: A skill or agent over 10,000 bytes loads about 2,500 tokens each time it runs; split reference parts out.",
+          "default": 10000
+        }
+      },
+      "additionalProperties": false
+    },
+    "extensions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The project's own modules that add doc:check checks and doc:facts lines, each a path from the project root, inside it: each exports checks(context) and status(context). Default: [].",
+      "default": []
+    },
+    "board": {
+      "type": "object",
+      "description": "The client's board, which shows each story, its status, and its acceptance lines; the repo writes and the board only shows. Default: {\"provider\":\"monday\",\"boardId\":\"\",\"tokenEnv\":\"MONDAY_API_TOKEN\",\"apiVersion\":\"2026-10\",\"branch\":\"main\",\"environment\":\"board\",\"columns\":{\"storyId\":\"story_id\",\"area\":\"area\",\"status\":\"wf_status\",\"chunk\":\"chunk\",\"story\":\"story\",\"pr\":\"pr\",\"owner\":\"owner\",\"clientReview\":\"client_review\",\"frames\":\"frames\",\"screenshots\":\"built_screens\",\"workId\":\"work_id\",\"workStatus\":\"work_status\",\"workWho\":\"work_who\",\"workNote\":\"work_note\",\"unblocks\":\"unblocks\"},\"titles\":{\"storyId\":\"Story ID\",\"area\":\"Area\",\"status\":\"Build\",\"chunk\":\"Chunk\",\"story\":\"Story\",\"pr\":\"PR\",\"owner\":\"Owner\",\"clientReview\":\"Client review\",\"frames\":\"Frames\",\"screenshots\":\"Built screens\",\"workId\":\"Work ID\",\"workStatus\":\"Work status\",\"workWho\":\"Who\",\"workNote\":\"Status note\",\"unblocks\":\"Unblocks\"},\"statuses\":{\"drafting\":\"Drafting\",\"backlog\":\"Backlog\",\"planned\":\"Planned\",\"inProgress\":\"In progress\",\"checking\":\"Checking\",\"done\":\"Built\"},\"workStatuses\":{\"done\":\"Done\",\"now\":\"Now\",\"next\":\"Next\",\"later\":\"Later\",\"waiting\":\"Waiting\"},\"workItems\":{\"plans\":{},\"group\":\"{area} · Behind the scenes\",\"people\":{}},\"reviewLabels\":[\"Not ready\",\"Ready for review\",\"Approved\",\"Changes requested\"],\"reviewDone\":\"Approved\",\"frameMaxBytes\":5000000,\"screenshots\":{\"rows\":\"all\"},\"retiredGroup\":\"Retired\",\"bot\":{\"name\":\"Orbit\"},\"readFrom\":[],\"clients\":{},\"show\":{\"deliveryNotes\":true,\"frames\":true,\"screenshots\":true,\"clientQuestions\":true,\"pullRequests\":false},\"proof\":\"off\"}.",
+      "default": {
+        "provider": "monday",
+        "boardId": "",
+        "tokenEnv": "MONDAY_API_TOKEN",
+        "apiVersion": "2026-10",
+        "branch": "main",
+        "environment": "board",
+        "columns": {
+          "storyId": "story_id",
+          "area": "area",
+          "status": "wf_status",
+          "chunk": "chunk",
+          "story": "story",
+          "pr": "pr",
+          "owner": "owner",
+          "clientReview": "client_review",
+          "frames": "frames",
+          "screenshots": "built_screens",
+          "workId": "work_id",
+          "workStatus": "work_status",
+          "workWho": "work_who",
+          "workNote": "work_note",
+          "unblocks": "unblocks"
+        },
+        "titles": {
+          "storyId": "Story ID",
+          "area": "Area",
+          "status": "Build",
+          "chunk": "Chunk",
+          "story": "Story",
+          "pr": "PR",
+          "owner": "Owner",
+          "clientReview": "Client review",
+          "frames": "Frames",
+          "screenshots": "Built screens",
+          "workId": "Work ID",
+          "workStatus": "Work status",
+          "workWho": "Who",
+          "workNote": "Status note",
+          "unblocks": "Unblocks"
+        },
+        "statuses": {
+          "drafting": "Drafting",
+          "backlog": "Backlog",
+          "planned": "Planned",
+          "inProgress": "In progress",
+          "checking": "Checking",
+          "done": "Built"
+        },
+        "workStatuses": {
+          "done": "Done",
+          "now": "Now",
+          "next": "Next",
+          "later": "Later",
+          "waiting": "Waiting"
+        },
+        "workItems": {
+          "plans": {},
+          "group": "{area} · Behind the scenes",
+          "people": {}
+        },
+        "reviewLabels": [
+          "Not ready",
+          "Ready for review",
+          "Approved",
+          "Changes requested"
+        ],
+        "reviewDone": "Approved",
+        "frameMaxBytes": 5000000,
+        "screenshots": {
+          "rows": "all"
+        },
+        "retiredGroup": "Retired",
+        "bot": {
+          "name": "Orbit"
+        },
+        "readFrom": [],
+        "clients": {},
+        "show": {
+          "deliveryNotes": true,
+          "frames": true,
+          "screenshots": true,
+          "clientQuestions": true,
+          "pullRequests": false
+        },
+        "proof": "off"
+      },
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": [
+            "monday"
+          ],
+          "description": "The board service. One of: \"monday\" monday.com, the only one. Default: \"monday\".",
+          "default": "monday"
+        },
+        "boardId": {
+          "type": "string",
+          "description": "The board's number, from its address: the client's shareable board. Empty turns the wf board commands off. Default: \"\".",
+          "default": ""
+        },
+        "tokenEnv": {
+          "type": "string",
+          "description": "The environment variable holding the API token; the token itself is never in config. Default: \"MONDAY_API_TOKEN\". Why: The token is a person's own monday API token, so it lives in an environment variable, a gitignored .env, or a CI secret, never in a committed file.",
+          "default": "MONDAY_API_TOKEN"
+        },
+        "apiVersion": {
+          "type": "string",
+          "description": "The monday API version every call sends. Default: \"2026-10\". Why: monday retires a version about a year after it is current; 2026-10 was current at the 2026-11-10 trial, so a pin keeps a call's shape from changing under the kit.",
+          "default": "2026-10"
+        },
+        "branch": {
+          "type": "string",
+          "description": "The branch whose pushes run the board-sync workflow that wf github sync writes. Default: \"main\".",
+          "default": "main"
+        },
+        "environment": {
+          "type": "string",
+          "description": "The GitHub Environment holding the token, with its deployment branches limited to board.branch. Default: \"board\". Why: A repository secret is readable by a workflow on any branch a team member pushes; an environment whose deployment branches are only board.branch is not (the owner's call, 2026-11-10).",
+          "default": "board"
+        },
+        "columns": {
+          "type": "object",
+          "description": "Each field's column id on the board. Default: {\"storyId\":\"story_id\",\"area\":\"area\",\"status\":\"wf_status\",\"chunk\":\"chunk\",\"story\":\"story\",\"pr\":\"pr\",\"owner\":\"owner\",\"clientReview\":\"client_review\",\"frames\":\"frames\",\"screenshots\":\"built_screens\",\"workId\":\"work_id\",\"workStatus\":\"work_status\",\"workWho\":\"work_who\",\"workNote\":\"work_note\",\"unblocks\":\"unblocks\"}.",
+          "default": {
+            "storyId": "story_id",
+            "area": "area",
+            "status": "wf_status",
+            "chunk": "chunk",
+            "story": "story",
+            "pr": "pr",
+            "owner": "owner",
+            "clientReview": "client_review",
+            "frames": "frames",
+            "screenshots": "built_screens",
+            "workId": "work_id",
+            "workStatus": "work_status",
+            "workWho": "work_who",
+            "workNote": "work_note",
+            "unblocks": "unblocks"
+          },
+          "properties": {
+            "storyId": {
+              "type": "string",
+              "description": "The text column holding the story ID, by which sync finds an item. Default: \"story_id\".",
+              "default": "story_id"
+            },
+            "area": {
+              "type": "string",
+              "description": "The text column holding the area's id. Default: \"area\".",
+              "default": "area"
+            },
+            "status": {
+              "type": "string",
+              "description": "The status column holding the story's status. Default: \"wf_status\".",
+              "default": "wf_status"
+            },
+            "chunk": {
+              "type": "string",
+              "description": "The text column listing the chunk rows that hold the story. Default: \"chunk\".",
+              "default": "chunk"
+            },
+            "story": {
+              "type": "string",
+              "description": "The long-text column holding the story's \"As a…\" sentence. Default: \"story\".",
+              "default": "story"
+            },
+            "pr": {
+              "type": "string",
+              "description": "The link column for the pull request that finished the story; filled from CI later. Default: \"pr\".",
+              "default": "pr"
+            },
+            "owner": {
+              "type": "string",
+              "description": "The people column for who owns an item, assigned by hand on the board: setup makes it, and sync never touches it on a story. On a work item it is sync's while board.workItems.people names anyone. Default: \"owner\".",
+              "default": "owner"
+            },
+            "clientReview": {
+              "type": "string",
+              "description": "The status column where the client and the team say whether a story is approved; setup makes it once, and sync never reads or writes it. Default: \"client_review\".",
+              "default": "client_review"
+            },
+            "frames": {
+              "type": "string",
+              "description": "The file column holding each frame picture whose screen-list row names the story, while board.show.frames is on; sync owns it. Default: \"frames\".",
+              "default": "frames"
+            },
+            "screenshots": {
+              "type": "string",
+              "description": "The file column holding the built screen of each screen-list row that names the story, once the story is Built, while board.show.screenshots is on; sync owns it. Default: \"built_screens\".",
+              "default": "built_screens"
+            },
+            "workId": {
+              "type": "string",
+              "description": "The text column holding a work item's ID, such as W-ANL-07, by which sync finds it. Default: \"work_id\". Why: A work item is found by its own ID, never the Story ID column, so the story sync's retire rule cannot reach it.",
+              "default": "work_id"
+            },
+            "workStatus": {
+              "type": "string",
+              "description": "The status column holding a work item's status, from its plan doc's status word. Default: \"work_status\".",
+              "default": "work_status"
+            },
+            "workWho": {
+              "type": "string",
+              "description": "The text column holding who does a step, from its Who cell. Default: \"work_who\".",
+              "default": "work_who"
+            },
+            "workNote": {
+              "type": "string",
+              "description": "The text column holding a step's whole Status cell, when it says more than its status word. Default: \"work_note\".",
+              "default": "work_note"
+            },
+            "unblocks": {
+              "type": "string",
+              "description": "The text column listing the stories a step unblocks, from its Unblocks cell. Default: \"unblocks\".",
+              "default": "unblocks"
+            }
+          },
+          "additionalProperties": false
+        },
+        "titles": {
+          "type": "object",
+          "description": "Each column's title, which wf board setup --create gives it and setup names it by. Default: {\"storyId\":\"Story ID\",\"area\":\"Area\",\"status\":\"Build\",\"chunk\":\"Chunk\",\"story\":\"Story\",\"pr\":\"PR\",\"owner\":\"Owner\",\"clientReview\":\"Client review\",\"frames\":\"Frames\",\"screenshots\":\"Built screens\",\"workId\":\"Work ID\",\"workStatus\":\"Work status\",\"workWho\":\"Who\",\"workNote\":\"Status note\",\"unblocks\":\"Unblocks\"}.",
+          "default": {
+            "storyId": "Story ID",
+            "area": "Area",
+            "status": "Build",
+            "chunk": "Chunk",
+            "story": "Story",
+            "pr": "PR",
+            "owner": "Owner",
+            "clientReview": "Client review",
+            "frames": "Frames",
+            "screenshots": "Built screens",
+            "workId": "Work ID",
+            "workStatus": "Work status",
+            "workWho": "Who",
+            "workNote": "Status note",
+            "unblocks": "Unblocks"
+          },
+          "properties": {
+            "storyId": {
+              "type": "string",
+              "description": "The Story ID column's title. Default: \"Story ID\".",
+              "default": "Story ID"
+            },
+            "area": {
+              "type": "string",
+              "description": "The Area column's title. Default: \"Area\".",
+              "default": "Area"
+            },
+            "status": {
+              "type": "string",
+              "description": "The build status column's title, and its view's name. Default: \"Build\". Why: Build sits beside the client's Client review, so neither is a bare Status.",
+              "default": "Build"
+            },
+            "chunk": {
+              "type": "string",
+              "description": "The Chunk column's title. Default: \"Chunk\".",
+              "default": "Chunk"
+            },
+            "story": {
+              "type": "string",
+              "description": "The Story column's title. Default: \"Story\".",
+              "default": "Story"
+            },
+            "pr": {
+              "type": "string",
+              "description": "The PR column's title. Default: \"PR\".",
+              "default": "PR"
+            },
+            "owner": {
+              "type": "string",
+              "description": "The Owner column's title. Default: \"Owner\".",
+              "default": "Owner"
+            },
+            "clientReview": {
+              "type": "string",
+              "description": "The Client review column's title, and its view's name. Default: \"Client review\".",
+              "default": "Client review"
+            },
+            "frames": {
+              "type": "string",
+              "description": "The Frames column's title. Default: \"Frames\".",
+              "default": "Frames"
+            },
+            "screenshots": {
+              "type": "string",
+              "description": "The Built screens column's title. Default: \"Built screens\".",
+              "default": "Built screens"
+            },
+            "workId": {
+              "type": "string",
+              "description": "The Work ID column's title. Default: \"Work ID\".",
+              "default": "Work ID"
+            },
+            "workStatus": {
+              "type": "string",
+              "description": "The Work status column's title. Default: \"Work status\".",
+              "default": "Work status"
+            },
+            "workWho": {
+              "type": "string",
+              "description": "The Who column's title. Default: \"Who\".",
+              "default": "Who"
+            },
+            "workNote": {
+              "type": "string",
+              "description": "The Status note column's title. Default: \"Status note\".",
+              "default": "Status note"
+            },
+            "unblocks": {
+              "type": "string",
+              "description": "The Unblocks column's title. Default: \"Unblocks\".",
+              "default": "Unblocks"
+            }
+          },
+          "additionalProperties": false
+        },
+        "statuses": {
+          "type": "object",
+          "description": "Each status's label text on the board's status column. Default: {\"drafting\":\"Drafting\",\"backlog\":\"Backlog\",\"planned\":\"Planned\",\"inProgress\":\"In progress\",\"checking\":\"Checking\",\"done\":\"Built\"}.",
+          "default": {
+            "drafting": "Drafting",
+            "backlog": "Backlog",
+            "planned": "Planned",
+            "inProgress": "In progress",
+            "checking": "Checking",
+            "done": "Built"
+          },
+          "properties": {
+            "drafting": {
+              "type": "string",
+              "description": "The label while the area's Stories step is not done. Default: \"Drafting\".",
+              "default": "Drafting"
+            },
+            "backlog": {
+              "type": "string",
+              "description": "The label for a story in no chunk. Default: \"Backlog\".",
+              "default": "Backlog"
+            },
+            "planned": {
+              "type": "string",
+              "description": "The label for a story whose chunk rows have not started. Default: \"Planned\".",
+              "default": "Planned"
+            },
+            "inProgress": {
+              "type": "string",
+              "description": "The label once any of a story's chunk rows has started, until every one is done. Default: \"In progress\".",
+              "default": "In progress"
+            },
+            "checking": {
+              "type": "string",
+              "description": "The label when every row is waiting or done, and one is waiting. Default: \"Checking\".",
+              "default": "Checking"
+            },
+            "done": {
+              "type": "string",
+              "description": "The label when every chunk row holding the story is in the done list: built, while Client review says whether the client approves. Default: \"Built\". Why: The repo knows when a story is built, not when the client accepts it, so the last build label says Built and the client's own Client review column says when it is done (the owner's call, 2026-11-11).",
+              "default": "Built"
+            }
+          },
+          "additionalProperties": false
+        },
+        "workStatuses": {
+          "type": "object",
+          "description": "Each plan status word's label on the Work status column. Default: {\"done\":\"Done\",\"now\":\"Now\",\"next\":\"Next\",\"later\":\"Later\",\"waiting\":\"Waiting\"}. Why: A work item's status is a column of its own, so Build keeps meaning what it says for stories, and a story's Drafting or Backlog is never stretched over the work before it.",
+          "default": {
+            "done": "Done",
+            "now": "Now",
+            "next": "Next",
+            "later": "Later",
+            "waiting": "Waiting"
+          },
+          "properties": {
+            "done": {
+              "type": "string",
+              "description": "The label for a finished step, and a phase whose steps all are; marked done. Default: \"Done\".",
+              "default": "Done"
+            },
+            "now": {
+              "type": "string",
+              "description": "The label for a step in hand. Default: \"Now\".",
+              "default": "Now"
+            },
+            "next": {
+              "type": "string",
+              "description": "The label for a step that can start as soon as someone picks it up. Default: \"Next\".",
+              "default": "Next"
+            },
+            "later": {
+              "type": "string",
+              "description": "The label for a step that waits on an earlier one. Default: \"Later\".",
+              "default": "Later"
+            },
+            "waiting": {
+              "type": "string",
+              "description": "The label for a step waiting on a named person, such as the client. Default: \"Waiting\".",
+              "default": "Waiting"
+            }
+          },
+          "additionalProperties": false
+        },
+        "workItems": {
+          "type": "object",
+          "description": "Work items: work that is not a story, such as research, rounds of questions, or a trial, shown from each listed area's plan doc. Off while no plan is listed. Default: {\"plans\":{},\"group\":\"{area} · Behind the scenes\",\"people\":{}}.",
+          "default": {
+            "plans": {},
+            "group": "{area} · Behind the scenes",
+            "people": {}
+          },
+          "properties": {
+            "plans": {
+              "type": "object",
+              "description": "Each area with a plan doc, by its id, and the doc's path, such as { \"document-analysis\": \"docs/areas/document-analysis/playbook.md\" }, or its plans by key, such as { \"safe\": { \"aws\": \"docs/areas/safe/plans/aws-move.md\" } }, whose phases are then W-SAFE-AWS-P1. Empty turns work items off. Default: {}.",
+              "default": {},
+              "additionalProperties": true
+            },
+            "group": {
+              "type": "string",
+              "description": "The group title of an area's work items; {area} is the area's name as its stories' groups show it, and {plan} the plan's title. A plan listed by key uses \"{area} · {plan}\" while this names no {plan}. On a flat board each phase gets its own group, this title and the phase's. Default: \"{area} · Behind the scenes\".",
+              "default": "{area} · Behind the scenes"
+            },
+            "people": {
+              "type": "object",
+              "description": "Names a step's \"Waiting on <name>\" may give, each with their monday user id. While a step waits on one, sync puts them in its Owner, so monday tells them. Empty, and sync never writes Owner. Default: {}. Why: Sync never touched Owner; a step waiting on someone outside the work is the one place a monday notification helps, so Owner on a work item is sync's only while this names people (the owner's call, 2026-11-20).",
+              "default": {},
+              "additionalProperties": true
+            }
+          },
+          "additionalProperties": false
+        },
+        "reviewLabels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The Client review column's labels when setup --create makes it; after that, people add their own, and setup never checks them. Default: [\"Not ready\",\"Ready for review\",\"Approved\",\"Changes requested\"].",
+          "default": [
+            "Not ready",
+            "Ready for review",
+            "Approved",
+            "Changes requested"
+          ]
+        },
+        "reviewDone": {
+          "type": "string",
+          "description": "The Client review label marked done when setup --create makes the column. Default: \"Approved\".",
+          "default": "Approved"
+        },
+        "frameMaxBytes": {
+          "type": "number",
+          "description": "The largest frame or screen picture sync uploads, in bytes; a bigger one is skipped with a note. Default: 5000000. Why: A frame picture is a screenshot of one screen, well under a megabyte; 5 MB leaves room and stops a stray large file reaching the client, far under monday's own 500 MB.",
+          "default": 5000000
+        },
+        "screenshots": {
+          "type": "object",
+          "description": "Which built screens a story's item shows. Default: {\"rows\":\"all\"}.",
+          "default": {
+            "rows": "all"
+          },
+          "properties": {
+            "rows": {
+              "type": "string",
+              "enum": [
+                "all",
+                "framed"
+              ],
+              "description": "The screen-list rows whose built screen a Built story shows. One of: \"all\" every screen-list row naming the story, Frame and Screen rows; \"framed\" Frame rows only. Default: \"all\". Why: Every screen-list row naming a story is a screen the client may ask about; the owner can drop the rows with no frame if a story's count gets too long (the owner's call, 2026-11-11).",
+              "default": "all"
+            }
+          },
+          "additionalProperties": false
+        },
+        "retiredGroup": {
+          "type": "string",
+          "description": "The group a removed story's item moves to; nothing on the board is deleted. Default: \"Retired\".",
+          "default": "Retired"
+        },
+        "bot": {
+          "type": "object",
+          "description": "The bot that posts on the board for the team. Default: {\"name\":\"Orbit\"}.",
+          "default": {
+            "name": "Orbit"
+          },
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "The name the bot signs its comments with, such as Orbit. Default: \"Orbit\". Why: The bot posts with the owner's own token, so a name of its own tells the client its friendly, automated replies from the owner's (the owner's call, 2026-11-11).",
+              "default": "Orbit"
+            }
+          },
+          "additionalProperties": false
+        },
+        "readFrom": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The emails of the people whose every comment on a synced item `wf board feedback` reads until the bot replies, as a guest's is, such as [\"founder@client.com\"]; anyone else's is read only when it starts with the bot's name and a colon or comma, or answers its question. Empty reads no one's email. Default: []. Why: A client's founder who is a member on monday, not a guest, writes to the bot without its name first; listing them by the email monday gives, never the name a person sets, reads each of their comments (the owner's call, 2026-12-21).",
+          "default": []
+        },
+        "clients": {
+          "type": "object",
+          "description": "Each client the board has, by a label of lowercase letters, digits, and hyphens, with its people: monday user IDs in quotes, emails, or a whole domain, such as { \"acme\": [\"12345678\", \"jo@acme.com\", \"@acme.com\"] }. Every comment of theirs is read, guest or member, logged as client (acme, monday), and answered as a client's. An ID keeps an email out of the config. Everyone on one board reads everything on it, so unrelated clients need a board each. Default: {}. Why: Feedback comes from several clients and several addresses, and one label for all of them lost who asked; a user ID keeps an email out of a public repo's config (the owner's call, 2026-12-22).",
+          "default": {},
+          "additionalProperties": true
+        },
+        "show": {
+          "type": "object",
+          "description": "The extras the client sees, each on its own switch. Default: {\"deliveryNotes\":true,\"frames\":true,\"screenshots\":true,\"clientQuestions\":true,\"pullRequests\":false}.",
+          "default": {
+            "deliveryNotes": true,
+            "frames": true,
+            "screenshots": true,
+            "clientQuestions": true,
+            "pullRequests": false
+          },
+          "properties": {
+            "deliveryNotes": {
+              "type": "boolean",
+              "description": "An update on each story's item when its chunk is done, from the done list. Default: true.",
+              "default": true
+            },
+            "frames": {
+              "type": "boolean",
+              "description": "The frame pictures on the item, in the Frames column. Default: true.",
+              "default": true
+            },
+            "screenshots": {
+              "type": "boolean",
+              "description": "The built screens on the item, in the Built screens column, once the story is Built. Default: true. Why: A screenshot shows what was built, so it waits for Built: a story still being built would show the client a half-done screen (the owner's call, 2026-11-11).",
+              "default": true
+            },
+            "clientQuestions": {
+              "type": "boolean",
+              "description": "Open questions the client answers, as updates on their stories. Default: true.",
+              "default": true
+            },
+            "pullRequests": {
+              "type": "boolean",
+              "description": "Every pull request of a story's chunks, in its pinned comment, read from each squash commit's Track: line, and through gh by branch name for those merged before it. Default: false.",
+              "default": false
+            },
+            "analysisSamples": {
+              "deprecated": true,
+              "description": "Retired: the kit no longer reads it, so it does nothing; take it out when convenient."
+            }
+          },
+          "additionalProperties": false
+        },
+        "proof": {
+          "type": "string",
+          "enum": [
+            "off",
+            "summary",
+            "steps"
+          ],
+          "description": "How each acceptance line of a story was checked, in its pinned comment, from the proof files `wf done chunk` commits. Only words that pass the work item check go, and a walker's name only when `people` lists them. One of: \"off\" not shown; \"summary\" each line marked checked by a test, walked and by whom, coming later, disputed, or not checked, with the count, which the delivery note gives too; \"steps\" as summary, with a test's name and a walk's note as well. Default: \"off\". Why: A client reads how the work was checked only when the owner wants them to, so it starts off; and a test's name is the team's words, so the client sees it only with steps (story-proof.md, 2026-12-20).",
+          "default": "off"
+        }
+      },
+      "additionalProperties": false
+    },
+    "features": {
+      "type": "object",
+      "description": "Each feature's switch: \"auto\", \"on\", or \"off\". `npx wf features` prints each, on or off, and why; the guard, the docs system, the tracks, and setup have no switch. Default: {\"review\":\"auto\",\"testdata\":\"auto\",\"design\":\"auto\",\"screens\":\"auto\",\"app\":\"auto\",\"e2e\":\"auto\",\"release\":\"auto\",\"team\":\"auto\",\"board\":\"auto\"}. Why: A project turns off what it does not use, and nothing left on still asks for it; auto keeps what the plugins already chose, so an upgrade changes nothing until a switch is set.",
+      "default": {
+        "review": "auto",
+        "testdata": "auto",
+        "design": "auto",
+        "screens": "auto",
+        "app": "auto",
+        "e2e": "auto",
+        "release": "auto",
+        "team": "auto",
+        "board": "auto"
+      },
+      "properties": {
+        "review": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "on",
+            "off"
+          ],
+          "description": "The code review: wf scan and wf ledger, the code-review-ledger skill, the blind code-reviewer, the standards and language rubrics, and the reviewed gate. One of: \"auto\" on while the wf plugin is enabled, or for the board, the team server, and the screen check, while their setting is set; \"on\" on, whatever is installed or set; \"off\" off: its commands refuse, its gates and checks skip, its skills stop at their first step and are denied in Claude Code, its docs and lines are left out, and nothing goes to the team server or the board. Default: \"auto\".",
+          "default": "auto"
+        },
+        "testdata": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "on",
+            "off"
+          ],
+          "description": "Synthetic test data: wf testdata, the design-test-data skill, the blind test-data-designer, its docs, and the checksProven gate. One of: \"auto\" on while the wf plugin is enabled, or for the board, the team server, and the screen check, while their setting is set; \"on\" on, whatever is installed or set; \"off\" off: its commands refuse, its gates and checks skip, its skills stop at their first step and are denied in Claude Code, its docs and lines are left out, and nothing goes to the team server or the board. Default: \"auto\".",
+          "default": "auto"
+        },
+        "design": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "on",
+            "off"
+          ],
+          "description": "Design frames: wf design and the design-frames skill. One of: \"auto\" on while the wf plugin is enabled, or for the board, the team server, and the screen check, while their setting is set; \"on\" on, whatever is installed or set; \"off\" off: its commands refuse, its gates and checks skip, its skills stop at their first step and are denied in Claude Code, its docs and lines are left out, and nothing goes to the team server or the board. Default: \"auto\".",
+          "default": "auto"
+        },
+        "screens": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "on",
+            "off"
+          ],
+          "description": "The screen check: wf screens, the screen-review skill, the blind screen-reader, and the screenGate gate. auto: on when screens.scope is set. Needs design, app. One of: \"auto\" on while the wf plugin is enabled, or for the board, the team server, and the screen check, while their setting is set; \"on\" on, whatever is installed or set; \"off\" off: its commands refuse, its gates and checks skip, its skills stop at their first step and are denied in Claude Code, its docs and lines are left out, and nothing goes to the team server or the board. Default: \"auto\".",
+          "default": "auto"
+        },
+        "app": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "on",
+            "off"
+          ],
+          "description": "The app driver: wf app, wf try, wf disk, and the app-testing, web-app-testing, and disk-check skills. One of: \"auto\" on while the wf plugin is enabled, or for the board, the team server, and the screen check, while their setting is set; \"on\" on, whatever is installed or set; \"off\" off: its commands refuse, its gates and checks skip, its skills stop at their first step and are denied in Claude Code, its docs and lines are left out, and nothing goes to the team server or the board. Default: \"auto\".",
+          "default": "auto"
+        },
+        "e2e": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "on",
+            "off"
+          ],
+          "description": "End-to-end tests: the e2e-test skill and the blind e2e-tester. Needs testdata, app, review. One of: \"auto\" on while the wf plugin is enabled, or for the board, the team server, and the screen check, while their setting is set; \"on\" on, whatever is installed or set; \"off\" off: its commands refuse, its gates and checks skip, its skills stop at their first step and are denied in Claude Code, its docs and lines are left out, and nothing goes to the team server or the board. Default: \"auto\".",
+          "default": "auto"
+        },
+        "release": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "on",
+            "off"
+          ],
+          "description": "Releases: wf release, the release skill, and releasing.md. One of: \"auto\" on while the wf plugin is enabled, or for the board, the team server, and the screen check, while their setting is set; \"on\" on, whatever is installed or set; \"off\" off: its commands refuse, its gates and checks skip, its skills stop at their first step and are denied in Claude Code, its docs and lines are left out, and nothing goes to the team server or the board. Default: \"auto\".",
+          "default": "auto"
+        },
+        "team": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "on",
+            "off"
+          ],
+          "description": "The team server: wf team, and ask pages and questions shared through it. auto: on when teamServer.url is set. Off sends nothing to the team server. One of: \"auto\" on while the wf plugin is enabled, or for the board, the team server, and the screen check, while their setting is set; \"on\" on, whatever is installed or set; \"off\" off: its commands refuse, its gates and checks skip, its skills stop at their first step and are denied in Claude Code, its docs and lines are left out, and nothing goes to the team server or the board. Default: \"auto\".",
+          "default": "auto"
+        },
+        "board": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "on",
+            "off"
+          ],
+          "description": "The client's board: wf board, its sync workflow, board-feedback, and feedback-reader. auto: on when board.boardId is set. Off sends nothing to the board. One of: \"auto\" on while the wf plugin is enabled, or for the board, the team server, and the screen check, while their setting is set; \"on\" on, whatever is installed or set; \"off\" off: its commands refuse, its gates and checks skip, its skills stop at their first step and are denied in Claude Code, its docs and lines are left out, and nothing goes to the team server or the board. Default: \"auto\".",
+          "default": "auto"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

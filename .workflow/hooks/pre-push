@@ -1,0 +1,5 @@
+#!/bin/sh
+# Holds the branch rules in branches.md through the workflow kit. Written by wf hooks install.
+wf="$(git rev-parse --show-toplevel)/node_modules/.bin/wf"
+if [ ! -x "$wf" ]; then echo "Branch rules: the workflow kit is not installed; run the package install first." >&2; exit 1; fi
+exec "$wf" hooks pre-push "$@"

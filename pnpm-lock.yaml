@@ -1,0 +1,25 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    devDependencies:
+      freeorbit-workflow:
+        specifier: git+https://github.com/freeorbit/freeorbit-workflow.git#v2.35.1
+        version: https://codeload.github.com/freeorbit/freeorbit-workflow/tar.gz/045dfbb4d6571a74930e2cc9dfd88ae18585d427
+
+packages:
+
+  freeorbit-workflow@https://codeload.github.com/freeorbit/freeorbit-workflow/tar.gz/045dfbb4d6571a74930e2cc9dfd88ae18585d427:
+    resolution: {gitHosted: true, integrity: sha512-voqi3f28qCw3dysSEjjpgSUQUsAYdAtRJ/CmWY3pSgkkT3TIF/lID67q1Jr+AoUDaRA3MFBNvR/unuEnvp9FMg==, tarball: https://codeload.github.com/freeorbit/freeorbit-workflow/tar.gz/045dfbb4d6571a74930e2cc9dfd88ae18585d427}
+    version: 2.35.1
+    engines: {node: '>=24'}
+    hasBin: true
+
+snapshots:
+
+  freeorbit-workflow@https://codeload.github.com/freeorbit/freeorbit-workflow/tar.gz/045dfbb4d6571a74930e2cc9dfd88ae18585d427: {}
