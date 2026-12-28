@@ -95,7 +95,8 @@ class Install(Machine):
     def test_only_the_locked_packages(self):  # the threat model's SEC-SUPPLY
         self.run_script("install.sh")
         self.assertEqual(self.programs.calls("venv-pip"), ["venv-pip install --quiet --disable-pip-version-check "
-                                                           f"--require-hashes -r {self.repo}/requirements.lock"])
+                                                           "--require-hashes --only-binary=:all: "
+                                                           f"-r {self.repo}/requirements.lock"])
 
     def test_packages_only_on_a_yes(self):  # DIC-21.2
         (self.programs.dir / "kdialog").unlink()
@@ -200,6 +201,12 @@ class Uninstall(Machine):
         code, text = self.run_script("uninstall.sh", "--purge", answers=(("[y/N] ", "y"),))
         self.assertEqual((code, (elsewhere / "anthropic_key").exists(), self.state.exists()), (1, True, False))
         self.assertIn(f"NOT deleted: {self.config}", text)
+
+    def test_names_a_service_that_did_not_stop(self):  # DIC-24.1
+        self.programs.add("systemctl", '[ "$2" != disable ]')
+        code, text = self.run_script("uninstall.sh")
+        self.assertEqual(code, 0, text)
+        self.assertIn("dictate.service may still be running", text)
 
     def test_goes_on_without_make(self):  # DIC-24.1
         self.programs.add("make", "exit 2")

@@ -42,7 +42,8 @@ remove_dir() {
 step "Services"
 for unit in dictate-tray.service dictate.service; do
   if [[ -e "$UNITS/$unit" ]]; then
-    run systemctl --user disable --now "$unit" || true
+    run systemctl --user disable --now "$unit" ||
+      note "$unit may still be running. Stop it with: systemctl --user stop $unit"
     run rm -f -- "$UNITS/$unit"
   fi
 done
@@ -104,7 +105,9 @@ for f in "$APPS"/claude-dictation*.desktop; do
   command -v kwriteconfig6 >/dev/null &&
     run kwriteconfig6 --file kglobalshortcutsrc --group services --group "$id" --key _launch --delete
 done
+# || true: KDE looks again at the next login
 command -v kbuildsycoca6 >/dev/null && run kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
+# || true: grep fails when it finds none
 other=$(grep -l -E '^Exec=dictate( |$)' "$APPS"/*.desktop 2>/dev/null || true)
 if [[ -n $other ]]; then
   note "Shortcuts you created yourself still run 'dictate'; remove them in System Settings:"
@@ -115,7 +118,7 @@ if $PURGE; then
   step "Settings, API key and history"
   if ! $DRY; then
     ans=""
-    if [[ -t 0 ]]; then read -rp "    Delete $CONFIG and $STATE permanently? [y/N] " ans || true
+    if [[ -t 0 ]]; then read -rp "    Delete $CONFIG and $STATE permanently? [y/N] " ans || true  # Ctrl+D is a no
     else note "There is no terminal to ask in, so they stay."; fi
     [[ $ans == [yY]* ]] || { note "Kept $CONFIG and $STATE."; PURGE=false; }
   fi

@@ -96,6 +96,15 @@ def switch(name: str, default: bool) -> bool:
     return default
 
 
+def api_address(default: str) -> str:
+    """Where Claude is asked. The key goes there, so it is https, or a program on this computer."""
+    value = env("API_URL", default)
+    if re.fullmatch(r"https://[^\s/]\S*|http://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(/\S*)?", value, re.I):
+        return value
+    SETTING_PROBLEMS.append(f"DICTATE_API_URL should start with https://; using {default}")
+    return default
+
+
 EFFORTS = ("low", "medium", "high", "xhigh", "max", "off")
 
 # Speech to text
@@ -114,7 +123,7 @@ SPEECH_LEVEL = number("SPEECH_LEVEL", 0.012)           # RMS above this counts a
 SILENT_PEAK = 0.0005                                   # a whole recording below this is a dead mic
 
 # Cleanup
-API_URL = env("API_URL", "https://api.anthropic.com")  # not ANTHROPIC_BASE_URL: that is Claude Code's
+API_URL = api_address("https://api.anthropic.com")  # not ANTHROPIC_BASE_URL: that is Claude Code's
 CLAUDE_MODEL = env("CLAUDE_MODEL", "claude-haiku-5-5")          # clean mode: fast and cheap
 # Structure mode reorganises what you said, which Haiku got wrong too often (repeating the lead as
 # bullets, adding things you never said). In a replay of 19 real dictations Sonnet 5.5 at high effort
@@ -198,7 +207,9 @@ def tech_enabled() -> bool:
 
 @dataclass(frozen=True)
 class Switch:
-    """A setting you turn on and off. The command, the tray, and the service's status all follow SWITCHES."""
+    """A setting you turn on and off. The command and the tray follow SWITCHES.
+
+    A new one also needs its key in Defaults and defaults(), and in the service's Status and Daemon.status()."""
     name: str
     label: str  # in the tray's menu
     enabled: Callable[[], bool]

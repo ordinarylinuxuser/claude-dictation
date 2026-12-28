@@ -103,13 +103,17 @@ class Paste(unittest.TestCase):
                 self.assertEqual(s.clipboard.read_text(), left)
 
     def test_typed_text_has_no_enter(self):  # DIC-01.2
-        with Service(Claude("one\n\ntwo")) as s, mock.patch("claude_dictation.daemon.DELIVERY", "type"):
+        typed = sandbox.ROOT / "typed"
+        with Service(Claude('print("a\\n")\n\ntwo'), programs={"ydotool": f'cat >"{typed}"'}) as s, \
+                mock.patch("claude_dictation.daemon.DELIVERY", "type"):
             s.say("words")
-            self.assertEqual(s.programs.calls("ydotool"), ["ydotool type --key-delay 3 -- one two"])
+            self.assertEqual(s.programs.calls("ydotool"), ["ydotool type --key-delay 3 --escape=0 --file=-"])
+            self.assertEqual(typed.read_text(), r'print("a\n") two')
 
     def test_nothing_a_terminal_would_act_on(self):
         for given, left in (("a\x1b[201~rm\x07", "a[201~rm"), ("a\r\nb\rc\td", "a\nb\nc\td"), ("é\x9b1m—ok", "é1m—ok"),
-                            ("a\u202eb\U000e0041c\u200b", "abc"), ("👩\u200d💻", "👩\u200d💻")):
+                            ("a\u202eb\U000e0041c\u200b", "abc"), ("👩\u200d💻", "👩\u200d💻"),
+                            ("a\U000e0101b\u3164c", "abc"), ("❤\ufe0f", "❤\ufe0f")):
             self.assertEqual(deliver.plain_text(given), left)
 
 

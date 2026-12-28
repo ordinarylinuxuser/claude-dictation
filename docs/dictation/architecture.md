@@ -48,7 +48,7 @@ Two kinds, each with one owner, `config.py`.
 
 - **`DICTATE_*` settings** are in `~/.config/dictate/env`. `config.py` reads that file for the service, the tray, and every command alike. A variable set for one command wins over the file.
 - **Switches** changed while it runs, such as the mode, are one small file each in the state folder. All three programs read them each time. The command, the tray, and the status follow one table, `SWITCHES`.
-- **Claude's address** is `DICTATE_API_URL`. The `ANTHROPIC_BASE_URL` that Claude Code may use does not count here.
+- **Claude's address** is `DICTATE_API_URL`: https, or a program on this computer. The `ANTHROPIC_BASE_URL` that Claude Code may use does not count here.
 - **A wrong value** falls back to the default, and is named in the log. It never stops the service.
 
 ## The words

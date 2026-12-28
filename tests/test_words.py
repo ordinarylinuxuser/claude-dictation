@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 import sandbox
-from claude_dictation import cleanup, cli, config, daemon, lexicon, project
+from claude_dictation import cleanup, cli, config, daemon, lexicon, project, tray
 from claude_dictation.tray import headline
 from service import Claude, Service
 
@@ -45,7 +45,8 @@ class Modes(unittest.TestCase):
 
     def test_default_next_and_for_one_dictation(self):  # DIC-07.5
         with Service() as s:
-            for step, mode in (("next", "structure"), ("next", "raw"), ("structure", "structure")):
+            for step, mode in (("next", "structure"), ("next", "raw"), ("next", "clean"),
+                               ("structure", "structure")):
                 sandbox.output(cli.main, ["mode", step])
                 self.assertEqual(config.default_mode(), mode)
             s.say("one")
@@ -75,6 +76,25 @@ class Names(Folder):
         self.assertEqual(heard, [["atlas", "orbitd", "Freeorbit"], ["atlas", "orbitd", "kubectl", "Freeorbit"]])
         self.assertIn("cube control", contexts[1])
         self.assertIn("Freeorbit", contexts[0])
+
+    def test_the_file_with_the_names_is_the_glossary(self):  # DIC-08.5
+        other = self.write(".dictation-glossary.md", '- `kubectl`: heard as "cube control"\n')
+        self.assertEqual(project.glossary_path(), other)
+        self.write(".claude/dictation.md", "# Dictation glossary\n")  # one that was made before, with nothing in it
+        self.assertEqual(project.glossary_path(), other)
+        self.assertEqual(project.project_context(self.root)[1], ["atlas", "kubectl"])
+        self.assertIn("kubectl", lexicon.digest(self.root))
+        self.write(".claude/dictation.md", "- `orbitd`: x\n")
+        self.assertEqual(project.project_context(self.root)[1], ["atlas", "orbitd"])
+
+    def test_a_long_run_of_spaces_costs_nothing(self):  # the hot path from speech to text
+        for text, call in (("- " + " " * 5900 + "y" * 60, project.spellings),
+                           ("<!--" * 50_000, project.without_comments),
+                           ("- " + " " * 5900 + "y" * 60, project.glossary_terms)):
+            with self.subTest(call.__name__):
+                start = time.monotonic()
+                call(text)
+                self.assertLess(time.monotonic() - start, 0.5)
 
     def test_claude_is_not_told_what_a_name_is(self):  # DIC-08.4
         for line, sent in (('- `orbitd`: the main daemon (often heard as "orbit D", "orbited")',
@@ -188,6 +208,25 @@ class HostileProject(Folder):
             s.say("still here")
             self.assertEqual(s.clipboard.read_text(), "still here")
 
+    def test_files_that_hold_tokens(self):  # DIC-09.5
+        for rel in (".git/config", ".npmrc", ".netrc", "id_ed25519"):
+            with self.subTest(rel):
+                self.write(rel, "HIDDEN")
+                (self.root / "CLAUDE.md").unlink(missing_ok=True)
+                (self.root / "CLAUDE.md").symlink_to(rel)
+                self.assertNotIn("HIDDEN", project.project_context(self.root)[0])
+
+    def test_only_a_branch_or_a_commit_comes_from_git(self):  # DIC-09.5
+        elsewhere = self.root.parent / "elsewhere"
+        elsewhere.mkdir()
+        self.write(".git", f"gitdir: {elsewhere}\n")
+        for head, sent in (("ref: refs/heads/fix/é-1\n", "fix/é-1"), ("0123456789ab" + "c" * 28, "0123456789ab"),
+                           ("ref: refs/heads/" + "a" * 5000, None), ("my secret notes", None),
+                           ("ref: refs/heads/a\nmore", None)):
+            with self.subTest(head[:30]):
+                (elsewhere / "HEAD").write_text(head)
+                self.assertEqual(project.git_branch(self.root), sent)
+
     def test_only_the_projects_name_is_sent(self):  # DIC-09.5
         self.assertNotIn(str(self.root.parent), project.project_context(self.root)[0])
 
@@ -263,6 +302,28 @@ class Scan(Folder):
         self.assertNotEqual(mine.read_text(), before)
         self.assertEqual(mine.with_name("dictation-lexicon.md.bak").read_text(), before)
 
+    def test_an_empty_file_is_no_lexicon(self):  # DIC-11.1
+        self.write(".claude/dictation-lexicon.md", "")
+        self.assertEqual(self.scan()[0], 0)
+
+    def test_the_backup_is_all_of_it(self):  # DIC-11.4
+        mine = self.write(".claude/dictation-lexicon.md", "")
+        mine.write_bytes(b"# Mine\n" + b"- word \xe9\n" * 30_000)
+        before = mine.read_bytes()
+        self.scan("--replace")
+        self.assertEqual(mine.with_name("dictation-lexicon.md.bak").read_bytes(), before)
+
+    def test_says_when_it_cannot_be_made(self):
+        (self.root / ".claude").rmdir()
+        self.root.chmod(0o500)
+        self.addCleanup(self.root.chmod, 0o700)
+        code, text = sandbox.output(cli.main, ["lexicon", "edit"])
+        self.assertEqual(code, 1)
+        self.assertIn("Can't make", text)
+        with mock.patch.object(tray.ipc, "notice") as notice:
+            tray._edit(project.glossary_path)
+        self.assertEqual(notice.call_args.args[0], "not-opened")
+
     def test_the_example_does_not_count_as_mine(self):  # DIC-11.1
         path = project.lexicon_path()
         self.assertIn(f"{path}. Review it", self.scan()[1])
@@ -278,10 +339,14 @@ class Scan(Folder):
         for line in ("DATABASE_URL: postgres://app:HIDDEN@db/app", "<password>HIDDEN</password>",
                      "ENV DB_PASSWORD HIDDEN",
                      "password 'HIDDEN'", "--extra-index-url https://user:HIDDEN@host/", "POSTGRES_PASS=HIDDEN",
-                     "api-key: HIDDEN", '"npmToken": "HIDDEN"', "  - API_KEY=HIDDEN", "PRIVATE_KEY = HIDDEN"):
+                     "api-key: HIDDEN", '"npmToken": "HIDDEN"', "  - API_KEY=HIDDEN", "PRIVATE_KEY = HIDDEN",
+                     "STRIPE_KEY=HIDDEN", "ANTHROPIC_KEY: HIDDEN", "AWS_ACCESS_KEY_ID=HIDDEN", "stripeKey: HIDDEN",
+                     "password: |\n  HIDDEN\n\n  HIDDEN", "db_password:\n  HIDDEN", "x: sk-HIDDEN0123456789abcdef",
+                     "x: AKIAHIDDEN0123456789"):
             with self.subTest(line):
                 self.assertNotIn("HIDDEN", lexicon.without_secrets(f"a: 1\n{line}\nb: 2"))
-        for line in ("image: postgres:16", '"react": "^19.0"', "see https://example.com/a", "COPY . /app"):
+        for line in ("image: postgres:16", '"react": "^19.0"', "see https://example.com/a", "COPY . /app",
+                     '"keywords": ["a"]', "monkey: 1", "keyboard: us", "services:\n  db:\n    image: x"):
             self.assertEqual(lexicon.without_secrets(line), line)
 
     def test_nothing_private_is_in_what_is_sent(self):  # DIC-11.2

@@ -66,6 +66,11 @@ class Requests(unittest.TestCase):
         self.assertIn("slow to answer", text)
         self.assertNotIn("isn't running", text)
 
+    def test_a_wav_that_is_not_there(self):
+        for args in (["file"], ["file", "no-such.wav"]):
+            with self.subTest(args), self.assertRaises(SystemExit):
+                sandbox.output(cli.main, args)
+
     def test_a_command_that_failed_says_so(self):  # DIC-01.6
         with Listening(programs={"pw_record": None}):
             self.assertEqual(sandbox.output(cli.main, ["toggle"]), (1, "cannot record\n"))

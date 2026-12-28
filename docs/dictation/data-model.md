@@ -22,8 +22,9 @@ What dictation keeps, how it is shaped, and what removes it. There is no databas
 | `~/.local/state/dictate/current-project.json` | The folder and session last used in Claude Code, and when | Replaced with each prompt |
 | `~/.local/state/dictate/mode`, `preview`, `autostop`, `tech` | One switch each | Until `--purge` |
 | `$XDG_RUNTIME_DIR/dictate.sock` | The service's socket | While the service runs |
-| `$XDG_RUNTIME_DIR/dictate-*.wav` | One recording | Until its dictation is done, or the service starts again |
+| `$XDG_RUNTIME_DIR/dictate-*.wav` | One recording | Until its dictation is done, or the service starts again. With `DICTATE_KEEP_AUDIO=1`, until the computer restarts |
 | `$XDG_RUNTIME_DIR/dictate-icons/` | The tray's icons | Until the computer restarts |
+| `~/.claude/settings.json.bak-dictate`, `.bak-dictate-uninstall` | Claude Code's settings as they were before the installer or uninstaller changed them. They may hold a token. | Until you delete them, or the next change replaces them |
 | `<project>/.claude/dictation.md`, or `.dictation-glossary.md` | A project's names | The project's own |
 | `<project>/.claude/dictation-lexicon.md` | A project's terms. A scan puts `.draft` or `.bak` files beside it. | The project's own |
 
@@ -48,7 +49,7 @@ What dictation keeps, how it is shaped, and what removes it. There is no databas
 | --- | --- | --- |
 | The API key | It spends money | Mode 600. Never in a log, a notification, or `dictate doctor` |
 | The history | Everything dictated | Mode 600, in a folder of mode 700 |
-| The audio | The user's voice | In memory-backed storage only the user can open, deleted when done |
+| The audio | The user's voice | In memory-backed storage only the user can open, deleted when done unless `DICTATE_KEEP_AUDIO=1` |
 
 ## Changing it
 

@@ -56,7 +56,30 @@
           "run": "osv-scanner scan source --lockfile pnpm-lock.yaml --lockfile uv.lock --format json --output $SCAN/osv.json"
         }
       ]
-    }
+    },
+    "depFiles": [
+      "package.json",
+      "pyproject.toml",
+      "package-lock.json",
+      "npm-shrinkwrap.json",
+      "pnpm-lock.yaml",
+      "yarn.lock",
+      "bun.lock",
+      "bun.lockb",
+      "uv.lock",
+      "requirements.lock"
+    ],
+    "diffExclude": [
+      "docs/**",
+      "**/package-lock.json",
+      "**/npm-shrinkwrap.json",
+      "**/pnpm-lock.yaml",
+      "**/yarn.lock",
+      "**/bun.lock",
+      "**/bun.lockb",
+      "**/uv.lock",
+      "**/requirements.lock"
+    ]
   },
   "stories": {
     "files": [

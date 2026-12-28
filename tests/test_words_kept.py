@@ -78,6 +78,16 @@ class Kept(unittest.TestCase):
                 self.assertTrue(rows()[0]["error"])
                 self.assertIn("is in the history", s.programs.calls("notify-send")[-1])
 
+    def test_words_that_are_not_kept_are_shown_and_not_logged(self):  # DIC-12.4, DIC-20.3
+        said: list[str] = []
+        with Service() as s, mock.patch.object(history, "HISTORY", False), \
+                mock.patch.object(daemon, "log", said.append), \
+                mock.patch.object(daemon, "deliver", side_effect=RuntimeError("the clipboard could not be set")):
+            s.say("my own words")
+            self.assertIn("What you said: my own words", s.programs.calls("notify-send")[-1])
+        self.assertIn("the clipboard could not be set", "".join(said))
+        self.assertNotIn("my own words", "".join(said))
+
     def test_a_history_that_cannot_be_written_fails_nothing(self):
         with Service() as s, mock.patch.object(history, "private_dir", side_effect=OSError("disk full")):
             s.say(SAID)

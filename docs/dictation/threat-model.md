@@ -40,6 +40,6 @@ A program already running as the user can do all that dictation can, so it is no
 
 - **A hostile project can steer the tidying.** Its `CLAUDE.md` goes along as context. The text is never sent for the user, so they read it before Claude does.
 - **The key is a file,** not in the desktop's secret store. The service has to read it with nobody there to unlock a store.
-- **Another user can see text in the process list.** The preview and the notifications get it as arguments of `kdialog` and `notify-send`, and typing it as arguments of `ydotool`, which any user on the computer can read while they run. Accepted for a computer with one account, D-DIC-002. On a shared computer this is a real leak.
+- **Another user can see text in the process list.** The preview and the notifications get it as arguments of `kdialog` and `notify-send`, which any user on the computer can read while they run. Accepted for a computer with one account, D-DIC-002. On a shared computer this is a real leak.
 - **A speech model of your own choice is not pinned.** Only `small.en`, `large-v3-turbo`, and `distil-large-v3.5` are. Another one is used as Hugging Face has it on the day it is downloaded.
 - **The clipboard** can be read by other programs, and Plasma keeps a history of it. The text stays there after a paste unless `DICTATE_RESTORE_CLIPBOARD=1`.

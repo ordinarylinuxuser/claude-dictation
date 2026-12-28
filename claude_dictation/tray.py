@@ -12,7 +12,7 @@ from typing import Any
 from . import ipc
 from .config import APP, DESKTOP_ID, HISTORY_FILE, MODES, REPO_DIR, RUNTIME, SWITCHES, defaults, private_dir, set_mode
 from .notify import describe
-from .project import glossary_path, lexicon_path
+from .project import NotMade, glossary_path, lexicon_path
 from .windows import open_file
 
 COLORS = {"off": "#7f8c8d", "idle": "#3d6a99", "recording": "#d63a3a", "processing": "#d98e04"}
@@ -68,6 +68,14 @@ def _ask(cmd: str) -> None:
         ipc.request({"cmd": cmd})
 
 
+def _edit(path_of: Callable[[], Path]) -> None:
+    """Opens a glossary or lexicon, or says why there is none."""
+    try:
+        open_file(path_of())
+    except NotMade as e:
+        ipc.notice("not-opened", str(e))
+
+
 def _say(change: Callable[[str], str], value: str, text: str = "{}") -> None:
     """Changes a setting, and tells what it is now."""
     ipc.notice("setting", text.format(change(value)))
@@ -119,8 +127,8 @@ class Tray:
             add(key, gtk.CheckMenuItem(label=switch.label), "toggled", self._switch_clicked, key)
         menu.append(gtk.SeparatorMenuItem())
         button("history", "Open dictation history", lambda: open_file(HISTORY_FILE) if HISTORY_FILE.exists() else None)
-        button("glossary", "Edit project glossary", lambda: open_file(glossary_path()))
-        button("lexicon", "Edit project lexicon", lambda: open_file(lexicon_path()))
+        button("glossary", "Edit project glossary", _edit, glossary_path)
+        button("lexicon", "Edit project lexicon", _edit, lexicon_path)
         button("scan", "Draft lexicon from the project's code…", lambda: subprocess.Popen(
             [str(REPO_DIR / "dictate.py"), "lexicon", "scan", "--gui"], start_new_session=True,
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))

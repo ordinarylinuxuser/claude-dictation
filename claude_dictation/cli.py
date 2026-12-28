@@ -47,7 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("command", choices=["toggle", "start", "stop", "cancel", "status", "repaste", "mode",
                                         *config.SWITCHES, "lexicon", "doctor", "serve", "tray", "hook", "context",
                                         "clean", "file"])
-    ap.add_argument("arg", nargs="?", help="the value for mode/preview/autostop, text for clean, a WAV for file")
+    ap.add_argument("arg", nargs="?", help="the value for mode/preview/autostop/tech, text for clean, a WAV for file")
     ap.add_argument("-p", "--project", help="project directory (default: last Claude Code project)")
     ap.add_argument("-m", "--mode", default=None, choices=MODES,
                     help="mode for this dictation (default: the one set with `dictate mode`)")
@@ -69,6 +69,8 @@ def main(argv: list[str] | None = None) -> int:
         if not folder.is_dir():
             ap.error(f"there is no folder {folder}")
         a.project = str(folder)
+    if a.command == "file" and not (a.arg and Path(a.arg).is_file()):
+        ap.error(f"file takes a WAV; there is no file {a.arg}" if a.arg else "file takes a WAV")
     if a.command in ("clean", "file", "serve") or (a.command == "lexicon" and a.arg == "scan"):
         _use_venv()
 
@@ -133,12 +135,16 @@ def main(argv: list[str] | None = None) -> int:
 
 def _lexicon(ap: argparse.ArgumentParser, a: argparse.Namespace) -> int:
     from .deliver import plain_text
-    from .project import lexicon_files, lexicon_path, read_head, resolve_project
+    from .project import NotMade, lexicon_files, lexicon_path, read_lexicon, resolve_project
     from .windows import open_file
     project = resolve_project(a.project)
     action = a.arg or "show"
     if action == "edit":
-        path = lexicon_path(project)
+        try:
+            path = lexicon_path(project)
+        except NotMade as e:
+            print(e, file=sys.stderr)
+            return 1
         open_file(path)
         print(path)
         return 0
@@ -148,9 +154,7 @@ def _lexicon(ap: argparse.ArgumentParser, a: argparse.Namespace) -> int:
             print(f"No lexicon for {project or 'this session (no project yet)'}. "
                   "Draft one with: dictate lexicon scan")
         for label, path in found:
-            text = (read_head(project, label, 200_000) if project and label != "personal" else
-                    path.read_text(errors="replace"))
-            print(f"# {label}: {path}\n{plain_text(text)}")
+            print(f"# {label}: {path}\n{plain_text(read_lexicon(project, label))}")
         return 0
     if action != "scan":
         ap.error("lexicon takes scan, edit or show")

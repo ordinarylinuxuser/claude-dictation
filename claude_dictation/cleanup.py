@@ -75,7 +75,7 @@ def pick_model(mode: str, tech: bool) -> tuple[str, str, float]:
     if mode == "structure":
         return STRUCTURE_MODEL, STRUCTURE_EFFORT, 30.0
     if tech:
-        return TECH_MODEL, TECH_EFFORT, 15.0
+        return TECH_MODEL, TECH_EFFORT, 10.0
     return CLAUDE_MODEL, "off", 10.0  # clean mode: no reasoning, fastest
 
 

@@ -74,8 +74,8 @@ Measured on this VM: 11 s clip, warm model, `beam_size=1`, int8, 8 threads:
 ### Project context
 
 - **Which project:** a Claude Code `SessionStart` + `UserPromptSubmit` hook ([config/claude-hooks.json](config/claude-hooks.json)) writes the project directory of the session you last used to `~/.local/state/dictate/current-project.json`. The hotkey process has no useful working directory, and this follows you as you switch sessions. The hook prints nothing, which matters because hook output would become Claude context. Override with `dictate toggle -p DIR`.
-- **What gets sent:** the project's name (not where it is), git branch, `.claude/dictation.md` (or `.dictation-glossary.md`) up to 6 KB, `CLAUDE.md` up to 8 KB, top-level file names, and an optional personal `~/.config/dictate/glossary.md`.
-- Glossary terms are also passed to Whisper as `initial_prompt`, so names are recognised correctly in the first place, not only fixed afterwards. A name is put in only where you said something that sounds like it, so Claude gets how it sounds or is written ("heard as …", "one word"), and not your note on what it is. Template: [examples/dictation.md](examples/dictation.md). Comments (`<!-- -->`) in a glossary or lexicon are not used.
+- **What gets sent:** the project's name (not where it is), git branch, `.claude/dictation.md` (or `.dictation-glossary.md`, whichever has names in it) up to 6 KB, `CLAUDE.md` up to 8 KB, top-level file names, and an optional personal `~/.config/dictate/glossary.md`.
+- Glossary terms are also passed to Whisper as `initial_prompt`, so names are recognised correctly in the first place, not only fixed afterwards. A name is put in only where you said something that sounds like it, so Claude gets how it sounds or is written ("heard as …", "one word"), and not your note on what it is. `dictate lexicon scan` does send the notes. Template: [examples/dictation.md](examples/dictation.md). Comments (`<!-- -->`) in a glossary or lexicon are not used.
 
 ### Technical wording (optional layer)
 
@@ -92,7 +92,7 @@ Switched on, it rewrites your everyday descriptions in the engineering terms the
 |---|---|---|
 | **Rich clipboard + paste via ydotool** (default `paste`) | Yes | The clipboard offers HTML and Markdown together, through `clip/wl-copy-multi` (build: `make -C clip`). The Claude desktop box takes the HTML, so you get real bullets, numbering and bold. Terminals take the Markdown, with multi-line kept by bracketed paste. The paste key follows the focused window when `kdotool` (AUR) is installed: Ctrl+V in apps, Ctrl+Shift+V in terminals. Without it, `DICTATE_PASTE_KEYS_FALLBACK` is used (default Ctrl+Shift+V, which pastes plain text in the desktop app). Without ydotool it copies and tells you to paste |
 | `kwin-type` (AUR, `DICTATE_DELIVERY=type`) | Yes (KWin 6.8.3) | Types through KWin's fake-input/libei, layout-aware. Newlines become spaces, because Enter submits in Claude Code |
-| `ydotool type` | Yes | Fallback for `type`. Sends US-layout keycodes |
+| `ydotool type` | Yes | Fallback for `type`. Gets the text on its input, not as an argument. Sends US-layout keycodes |
 | `wtype` | **No** | KWin lacks the virtual-keyboard protocol |
 | `xdotool` | No for Claude | Only reaches XWayland windows; Claude desktop is native Wayland |
 | A direct hook into Claude Code | No | Hooks can add context or block a prompt but cannot fill the input box. The project-tracking hook above is the useful part |
