@@ -59,8 +59,8 @@ class Notifier:
             if self.nid:
                 cmd += ["-r", self.nid]
             try:
-                out = subprocess.run([*cmd, "--", title, body], capture_output=True, text=True, timeout=3).stdout.strip()
-                self.nid = out or self.nid
+                out = subprocess.run([*cmd, "--", title, body], capture_output=True, text=True, timeout=3)
+                self.nid = out.stdout.strip() or self.nid
             except (OSError, subprocess.SubprocessError):
                 pass
 

@@ -30,17 +30,6 @@ from . import config, ipc
 from .config import MODES
 
 
-def _switch_command(ap, value, read, write, on_text: str, off_text: str) -> int:
-    if value not in (None, "on", "off", "toggle"):
-        ap.error("takes on, off or toggle")
-    on = write(value) if value else read()
-    msg = on_text if on else off_text
-    print(msg)
-    if value:
-        ipc.notice("setting", msg)
-    return 0
-
-
 def _use_venv() -> None:
     """Commands that call Claude or Whisper need the venv; `dictate` itself runs on the system python3."""
     import os
@@ -53,9 +42,10 @@ def _use_venv() -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="dictate", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["toggle", "start", "stop", "cancel", "status", "repaste", "mode", "preview",
-                                        "autostop", "tech", "lexicon", "doctor", "serve", "tray", "hook", "context",
+    ap = argparse.ArgumentParser(prog="dictate", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("command", choices=["toggle", "start", "stop", "cancel", "status", "repaste", "mode",
+                                        *config.SWITCHES, "lexicon", "doctor", "serve", "tray", "hook", "context",
                                         "clean", "file"])
     ap.add_argument("arg", nargs="?", help="the value for mode/preview/autostop, text for clean, a WAV for file")
     ap.add_argument("-p", "--project", help="project directory (default: last Claude Code project)")
@@ -96,30 +86,26 @@ def main(argv: list[str] | None = None) -> int:
         if a.arg:
             ipc.notice("setting", f"Default mode: {m}.")
         return 0
-    if a.command == "preview":
-        return _switch_command(ap, a.arg, config.preview_enabled, config.set_preview,
-                               "Preview on: you review each dictation.", "Preview off: dictations paste directly.")
-    if a.command == "autostop":
-        return _switch_command(ap, a.arg, config.autostop_enabled, config.set_autostop,
-                               f"Auto-stop on: recording ends after a {config.AUTOSTOP_SECONDS:g} s pause.",
-                               "Auto-stop off: press the hotkey to stop." if config.AUTOSTOP_SECONDS else
-                               "Auto-stop off: DICTATE_AUTOSTOP_SECONDS is 0.")
-    if a.command == "tech":
-        return _switch_command(ap, a.arg, config.tech_enabled, config.set_tech,
-                               "Technical wording on: plain descriptions become the project's terms.",
-                               "Technical wording off: your words are kept as you said them.")
+    if a.command in config.SWITCHES:
+        switch = config.SWITCHES[a.command]
+        if a.arg not in (None, "on", "off", "toggle"):
+            ap.error("takes on, off or toggle")
+        print(msg := switch.set(a.arg) if a.arg else switch.text())
+        if a.arg:
+            ipc.notice("setting", msg)
+        return 0
     if a.command == "lexicon":
         return _lexicon(ap, a)
     if a.command == "doctor":
-        from .doctor import run
-        return run(a.mic)
+        from . import doctor
+        return doctor.run(a.mic)
     if a.command == "serve":
         from .daemon import Daemon
         Daemon().serve()
         return 0
     if a.command == "tray":
-        from .tray import run
-        return run()
+        from . import tray
+        return tray.run()
 
     from .deliver import plain_text
     from .project import project_context, resolve_project
@@ -145,17 +131,15 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-def _lexicon(ap, a) -> int:
-    import subprocess
-
+def _lexicon(ap: argparse.ArgumentParser, a: argparse.Namespace) -> int:
     from .deliver import plain_text
     from .project import lexicon_files, lexicon_path, read_head, resolve_project
+    from .windows import open_file
     project = resolve_project(a.project)
     action = a.arg or "show"
     if action == "edit":
         path = lexicon_path(project)
-        subprocess.Popen(["xdg-open", str(path)], start_new_session=True,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        open_file(path)
         print(path)
         return 0
     if action == "show":
@@ -164,7 +148,8 @@ def _lexicon(ap, a) -> int:
             print(f"No lexicon for {project or 'this session (no project yet)'}. "
                   "Draft one with: dictate lexicon scan")
         for label, path in found:
-            text = read_head(project, label, 200_000) if label != "personal" else path.read_text(errors="replace")
+            text = (read_head(project, label, 200_000) if project and label != "personal" else
+                    path.read_text(errors="replace"))
             print(f"# {label}: {path}\n{plain_text(text)}")
         return 0
     if action != "scan":
@@ -191,6 +176,5 @@ def _lexicon(ap, a) -> int:
           f"{stats['output_tokens']} out)")
     note("scanned", msg)
     if a.gui:
-        subprocess.Popen(["xdg-open", str(out)], start_new_session=True,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        open_file(out)
     return 0

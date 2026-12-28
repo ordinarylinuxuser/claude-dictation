@@ -3,14 +3,33 @@ from __future__ import annotations
 
 import json
 import os
+from typing import TypedDict
 
 from .config import HISTORY, HISTORY_FILE, STATE_DIR, log, private_dir
-
 
 TAIL = 1024 * 1024  # bytes read back for "paste again", so a long history costs nothing
 
 
-def append(entry: dict) -> bool:
+class Row(TypedDict):
+    """One dictation in the log. None: it did not get that far."""
+    ts: str
+    project: str
+    mode: str
+    tech: bool
+    audio_s: float
+    stt_s: float
+    cleanup_s: float | None
+    whisper: str
+    claude: str | None
+    raw: str
+    cleaned: str | None
+    final: str | None
+    warning: str | None
+    delivery: str | None
+    error: str | None
+
+
+def append(entry: Row) -> bool:
     """Adds one dictation, and says whether it did. Only you can read the file."""
     if not HISTORY:
         return False

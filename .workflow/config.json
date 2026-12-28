@@ -53,7 +53,7 @@
       "deps": [
         {
           "name": "osv",
-          "run": "osv-scanner scan source --lockfile pnpm-lock.yaml --format json --output $SCAN/osv.json"
+          "run": "osv-scanner scan source --lockfile pnpm-lock.yaml --lockfile uv.lock --format json --output $SCAN/osv.json"
         }
       ]
     }
@@ -76,6 +76,18 @@
       {
         "name": "tests",
         "command": "python3 -m unittest discover -s tests"
+      },
+      {
+        "name": "lint",
+        "command": "uv run --quiet --frozen --only-group check ruff check ."
+      },
+      {
+        "name": "types",
+        "command": "uv run --quiet --frozen --only-group check mypy"
+      },
+      {
+        "name": "lock",
+        "command": "uv export --quiet --frozen --no-default-groups --no-emit-project --no-header | diff requirements.lock -"
       },
       {
         "name": "shellcheck",

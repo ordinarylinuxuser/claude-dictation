@@ -2,6 +2,8 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+.mypy_cache/
+.ruff_cache/
 *.wav
 clip/wl-copy-multi
 clip/ext-data-control-v1*

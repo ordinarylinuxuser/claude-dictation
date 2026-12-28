@@ -7,7 +7,7 @@ import wave
 from unittest import mock
 
 import sandbox
-from claude_dictation import cleanup, config, doctor, ipc
+from claude_dictation import claude, cli, config, doctor, ipc
 from claude_dictation.audio import RATE
 
 
@@ -52,6 +52,21 @@ class SettingsFile(unittest.TestCase):
         self.assertEqual(fresh("print(config.SETTING_PROBLEMS, config.AUTOSTOP_SECONDS)", "\n".join(offered)), "[] 1.5")
 
 
+class Switches(unittest.TestCase):
+    def test_each_is_kept_and_says_what_it_is(self):  # DIC-02.5, DIC-13.4, DIC-18.3
+        with mock.patch.object(cli.ipc, "notice") as notice:
+            for name, switch in config.SWITCHES.items():
+                self.addCleanup((config.STATE_DIR / name).unlink, missing_ok=True)
+                for value, on in (("off", False), ("toggle", True), ("toggle", False), ("on", True)):
+                    with self.subTest(name, value=value):
+                        said = switch.on_text if on else switch.off_text
+                        self.assertEqual(sandbox.output(cli.main, [name, value]), (0, said + "\n"))
+                        notice.assert_called_with("setting", said)
+                        self.assertEqual((switch.enabled(), config.defaults()[name]), (on, on))
+                        self.assertEqual(sandbox.output(cli.main, [name]), (0, said + "\n"))
+        self.assertEqual({"mode", *config.SWITCHES}, set(config.defaults()))
+
+
 class ApiKey(unittest.TestCase):
     def test_a_new_key_counts_at_once(self):  # DIC-22.4
         key = config.CONFIG_DIR / "anthropic_key"
@@ -59,11 +74,11 @@ class ApiKey(unittest.TestCase):
         self.addCleanup(key.unlink)
         for value in ("first", "second"):
             key.write_text(value + "\n")
-            self.assertEqual(cleanup.api_key(), value)
+            self.assertEqual(claude.api_key(), value)
 
 
 class Doctor(unittest.TestCase):
-    ALL = {name: "" for name in ("wl_copy", "wl_paste", "notify_send", "kdialog", "ydotool", "kdotool")}
+    ALL = dict.fromkeys(("wl_copy", "wl_paste", "notify_send", "kdialog", "ydotool", "kdotool"), "")
 
     def run_doctor(self, mic=False, status=None, record="", **changes):
         """record: what pw-record does with the file, its last argument."""
@@ -95,7 +110,7 @@ class Doctor(unittest.TestCase):
         for line in ("DICTATE_BEAM=5", "DICTATE_CONFIRM=0", "DICTATE_PROJECT=/x", "DICTATE_WHISPER_THREADS=2"):
             name = line.split("=")[0].removeprefix("DICTATE_")
             self.assertEqual(fresh(f"print(config.in_use()['{name}'])", line + "\n"), line.split("=")[1])
-        self.assertNotIn("sk-1", fresh("from claude_dictation import cleanup; print(cleanup.api_key() == 'sk-1', "
+        self.assertNotIn("sk-1", fresh("from claude_dictation import claude; print(claude.api_key() == 'sk-1', "
                                        "config.in_use())", "DICTATE_ANTHROPIC_API_KEY=sk-1\n"))
 
     def test_runs_no_code_from_the_folder_it_is_used_in(self):
@@ -131,7 +146,7 @@ class Doctor(unittest.TestCase):
                 with wave.open(str(wav), "wb") as w:
                     w.setparams((1, 2, RATE, 0, "NONE", ""))
                     w.writeframes(level.to_bytes(2, "little") * RATE)
-                with mock.patch.object(doctor, "SOURCE", "vm_mic"):
+                with mock.patch("claude_dictation.audio.SOURCE", "vm_mic"):
                     _, text, programs = self.run_doctor(mic=True, record=f'cat "{wav}" >"${{@: -1}}"')
                 self.assertIn(want, text)
                 self.assertIn("--target vm_mic", programs.calls("pw-record")[0])

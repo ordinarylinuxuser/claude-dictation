@@ -199,7 +199,7 @@ class TechnicalWording(Folder):
                                                ("off", True, "clean", True), ("on", False, "clean", False),
                                                ("on", True, "raw", False)):
             with self.subTest(default=default, this_time=this_time, mode=mode), Service() as s:
-                config.set_tech(default)
+                config.SWITCHES["tech"].set(default)
                 self.hook(self.root)
                 with mock.patch.object(daemon, "project_context", wraps=project.project_context) as asked:
                     s.say("words", tech=this_time, mode=mode)
@@ -210,7 +210,7 @@ class TechnicalWording(Folder):
             self.hook(self.root)
             s.say("words", tech=True)
             self.assertIn("(no lexicon)", s.programs.calls("notify-send")[0])
-            config.set_tech("on")
+            config.SWITCHES["tech"].set("on")
             self.assertIn("(no lexicon)", headline(s.daemon.status()))
 
 
@@ -244,7 +244,8 @@ class Scan(Folder):
         self.assertIn("Lexicon scan failed: no connection", text)
 
     def test_passwords_in_manifests(self):  # DIC-11.2
-        for line in ("DATABASE_URL: postgres://app:HIDDEN@db/app", "<password>HIDDEN</password>", "ENV DB_PASSWORD HIDDEN",
+        for line in ("DATABASE_URL: postgres://app:HIDDEN@db/app", "<password>HIDDEN</password>",
+                     "ENV DB_PASSWORD HIDDEN",
                      "password 'HIDDEN'", "--extra-index-url https://user:HIDDEN@host/", "POSTGRES_PASS=HIDDEN",
                      "api-key: HIDDEN", '"npmToken": "HIDDEN"', "  - API_KEY=HIDDEN", "PRIVATE_KEY = HIDDEN"):
             with self.subTest(line):

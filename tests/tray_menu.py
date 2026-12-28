@@ -12,7 +12,7 @@ from claude_dictation import config, ipc, tray  # noqa: E402
 
 asked, opened, ran = [], [], []
 ipc.request = lambda req, timeout=0: asked.append(req["cmd"]) or "ok"
-tray._open = opened.append
+tray.open_file = opened.append
 tray.subprocess.run = lambda cmd, **_: ran.append(cmd)
 tray.subprocess.Popen = lambda cmd, **_: ran.append(cmd)
 

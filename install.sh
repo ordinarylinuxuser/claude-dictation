@@ -76,7 +76,7 @@ command -v kdotool >/dev/null || note "Optional: 'yay -S kdotool' picks Ctrl+V o
 
 step "Python environment ($VENV)"
 [[ -x "$VENV/bin/python" ]] || run python3 -m venv "$VENV"
-run "$VENV/bin/pip" install --quiet --upgrade pip anthropic faster-whisper numpy
+run "$VENV/bin/pip" install --quiet --disable-pip-version-check --require-hashes -r "$REPO/requirements.lock"
 
 step "Building the rich-paste clipboard helper"
 run make --no-print-directory -C "$REPO/clip"
@@ -164,16 +164,15 @@ if $HOOKS; then
   else
     mkdir -p "$(dirname "$SETTINGS")"
     [[ -e "$SETTINGS" ]] && cp -p "$SETTINGS" "$SETTINGS.bak-dictate"
-    if python3 -I - "$SETTINGS" <<'EOF'
+    if python3 -I - "$SETTINGS" "$REPO/config/claude-hooks.json" <<'EOF'
 import json, os, pathlib, shutil, sys
 p = pathlib.Path(sys.argv[1]).resolve()
 try:
     s = json.loads(p.read_text()) if p.exists() and p.read_text().strip() else {}
 except ValueError as e:
     sys.exit(f"    {p} is not valid JSON ({e}), so it was left as it is.")
-entry = {"hooks": [{"type": "command", "command": "$HOME/.local/bin/dictate hook", "timeout": 5}]}
-for ev in ("SessionStart", "UserPromptSubmit"):
-    s.setdefault("hooks", {}).setdefault(ev, []).append(entry)
+for ev, entries in json.loads(pathlib.Path(sys.argv[2]).read_text())["hooks"].items():
+    s.setdefault("hooks", {}).setdefault(ev, []).extend(entries)
 new = p.with_name(p.name + ".dictate-new")  # written whole, then swapped in
 new.unlink(missing_ok=True)
 with open(os.open(new, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:  # it may hold a token

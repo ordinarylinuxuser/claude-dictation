@@ -1,16 +1,19 @@
 """KDE tray icon (StatusNotifierItem via AyatanaAppIndicator). Runs with the system python3."""
 from __future__ import annotations
 
+import contextlib
 import subprocess
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from . import ipc
-from .config import (APP, DESKTOP_ID, HISTORY_FILE, MODES, REPO_DIR, RUNTIME, autostop_enabled, default_mode,
-                     preview_enabled, private_dir, set_autostop, set_mode, set_preview, set_tech, tech_enabled)
+from .config import APP, DESKTOP_ID, HISTORY_FILE, MODES, REPO_DIR, RUNTIME, SWITCHES, defaults, private_dir, set_mode
 from .notify import describe
 from .project import glossary_path, lexicon_path
+from .windows import open_file
 
 COLORS = {"off": "#7f8c8d", "idle": "#3d6a99", "recording": "#d63a3a", "processing": "#d98e04"}
 
@@ -20,7 +23,8 @@ def write_icons(folder: Path) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     for state, color in COLORS.items():
         for mode in MODES:
-            strike = '<line x1="4" y1="18" x2="18" y2="4" stroke="#ffffff" stroke-width="2.2"/>' if state == "off" else ""
+            strike = ('<line x1="4" y1="18" x2="18" y2="4" stroke="#ffffff" stroke-width="2.2"/>'
+                      if state == "off" else "")
             ring = ('<circle cx="11" cy="11" r="10" fill="none" stroke="#ffffff" stroke-opacity="0.9" '
                     'stroke-width="1.5" stroke-dasharray="3 2"/>') if state == "processing" else ""
             svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22">'
@@ -30,12 +34,7 @@ def write_icons(folder: Path) -> None:
             (folder / f"dictate-{state}-{mode}.svg").write_text(svg)
 
 
-def _open(path: Path) -> None:
-    subprocess.Popen(["xdg-open", str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                     start_new_session=True)
-
-
-def headline(st: dict | None) -> str:
+def headline(st: ipc.Status | None) -> str:
     """What the tray says about the current state (also its tooltip)."""
     if st is None:
         return "Dictation service is not running"
@@ -50,47 +49,34 @@ def headline(st: dict | None) -> str:
     return f"Ready · {line}"
 
 
-def view(st: dict | None) -> dict:
+def view(st: ipc.Status | None) -> dict:
     """What each part of the tray shows for a status. None: the service isn't running."""
     state = "off" if st is None else st["state"]
-    defaults = st["defaults"] if st else {"mode": default_mode(), "preview": preview_enabled(),
-                                          "autostop": autostop_enabled(), "tech": tech_enabled()}
-    return {"headline": headline(st), "icon": f"dictate-{state}-{st['mode'] if st else defaults['mode']}",
+    now = st["defaults"] if st else defaults()
+    return {"headline": headline(st), "icon": f"dictate-{state}-{st['mode'] if st else now['mode']}",
             "toggle": "Stop and paste" if state == "recording" else "Start dictation", "running": st is not None,
-            "can_cancel": state == "recording", "can_scan": bool(st and st["can_scan"]), "defaults": defaults}
+            "can_cancel": state == "recording", "can_scan": bool(st and st["can_scan"]), "defaults": now}
 
 
-def _background(call, *args) -> None:
+def _background(call: Callable[..., object], *args: object) -> None:
     """The menu never waits: whatever asks the service, or opens something, runs beside it."""
     threading.Thread(target=call, args=args, daemon=True).start()
 
 
 def _ask(cmd: str) -> None:
-    try:
+    with contextlib.suppress(ipc.Slow):  # the icon shows what became of it
         ipc.request({"cmd": cmd})
-    except ipc.Slow:
-        pass  # the icon shows what became of it
 
 
-def _set(write, value: str, on_text: str, off_text: str = "") -> None:
-    result = write(value)
-    ipc.notice("setting", on_text.format(result) if result else off_text)
+def _say(change: Callable[[str], str], value: str, text: str = "{}") -> None:
+    """Changes a setting, and tells what it is now."""
+    ipc.notice("setting", text.format(change(value)))
 
 
 class Tray:
-    """The icon and its menu. GTK is touched from its own thread only."""
+    """The icon and its menu. GTK is touched from its own thread only, and is Any here: it comes without types."""
 
-    SWITCHES = {  # its key in the status: label, writer, what is said when on, and when off
-        "preview": ("Show preview before pasting", set_preview,
-                    "Preview on: you review each dictation.", "Preview off: dictations paste directly."),
-        "autostop": ("Stop automatically after a pause", set_autostop,
-                     "Auto-stop on: recording ends after a pause.", "Auto-stop off: press the hotkey to stop."),
-        "tech": ("Technical wording (use the project's terms)", set_tech,
-                 "Technical wording on: plain descriptions become the project's terms.",
-                 "Technical wording off: your words are kept as you said them."),
-    }
-
-    def __init__(self, gtk, indicator_module) -> None:
+    def __init__(self, gtk: Any, indicator_module: Any) -> None:
         self.gtk = gtk
         self.updating = False  # set while refresh() changes the menu, so that doesn't count as a click
         icons = private_dir(RUNTIME) / "dictate-icons"
@@ -105,17 +91,18 @@ class Tray:
         ind.set_menu(self.menu)
         ind.set_secondary_activate_target(self.items["toggle"])  # middle-click starts or stops
 
-    def _build(self):
+    def _build(self) -> Any:
         gtk, menu, group = self.gtk, self.gtk.Menu(), None
 
-        def add(key: str, item, signal: str = "", handler=None, *args):
+        def add(key: str, item: Any, signal: str = "", handler: Callable[..., None] | None = None,
+                *args: object) -> Any:
             self.items[key] = item
             if handler:
                 item.connect(signal, handler, *args)
             menu.append(item)
             return item
 
-        def button(key: str, label: str, call, *args) -> None:
+        def button(key: str, label: str, call: Callable[..., object], *args: object) -> None:
             add(key, gtk.MenuItem(label=label), "activate", lambda *_: _background(call, *args))
 
         add("headline", gtk.MenuItem(label="Starting…")).set_sensitive(False)
@@ -128,12 +115,12 @@ class Tray:
             item = gtk.RadioMenuItem.new_with_label_from_widget(group, f"{mode.capitalize()} mode")
             group = group or item
             add(f"mode-{mode}", item, "toggled", self._mode_clicked, mode)
-        for key, (label, *_) in self.SWITCHES.items():
-            add(key, gtk.CheckMenuItem(label=label), "toggled", self._switch_clicked, key)
+        for key, switch in SWITCHES.items():
+            add(key, gtk.CheckMenuItem(label=switch.label), "toggled", self._switch_clicked, key)
         menu.append(gtk.SeparatorMenuItem())
-        button("history", "Open dictation history", lambda: HISTORY_FILE.exists() and _open(HISTORY_FILE))
-        button("glossary", "Edit project glossary", lambda: _open(glossary_path()))
-        button("lexicon", "Edit project lexicon", lambda: _open(lexicon_path()))
+        button("history", "Open dictation history", lambda: open_file(HISTORY_FILE) if HISTORY_FILE.exists() else None)
+        button("glossary", "Edit project glossary", lambda: open_file(glossary_path()))
+        button("lexicon", "Edit project lexicon", lambda: open_file(lexicon_path()))
         button("scan", "Draft lexicon from the project's code…", lambda: subprocess.Popen(
             [str(REPO_DIR / "dictate.py"), "lexicon", "scan", "--gui"], start_new_session=True,
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
@@ -144,16 +131,15 @@ class Tray:
         menu.show_all()
         return menu
 
-    def _mode_clicked(self, item, mode: str) -> None:
+    def _mode_clicked(self, item: Any, mode: str) -> None:
         if not self.updating and item.get_active():
-            _background(_set, set_mode, mode, "Default mode: {}.")
+            _background(_say, set_mode, mode, "Default mode: {}.")
 
-    def _switch_clicked(self, item, key: str) -> None:
+    def _switch_clicked(self, item: Any, key: str) -> None:
         if not self.updating:
-            _, write, on_text, off_text = self.SWITCHES[key]
-            _background(_set, write, "on" if item.get_active() else "off", on_text, off_text)
+            _background(_say, SWITCHES[key].set, "on" if item.get_active() else "off")
 
-    def refresh(self, st: dict | None) -> bool:
+    def refresh(self, st: ipc.Status | None) -> bool:
         """Shows a status. Returns False, so GLib runs it once."""
         now, items = view(st), self.items
         self.updating = True
@@ -164,7 +150,7 @@ class Tray:
                             ("scan", now["can_scan"])):
                 items[key].set_sensitive(on)
             items[f"mode-{now['defaults']['mode']}"].set_active(True)
-            for key in self.SWITCHES:
+            for key in SWITCHES:
                 items[key].set_active(now["defaults"][key])
             self.indicator.set_icon_full(now["icon"], now["headline"])
             self.indicator.set_title(f"Claude Dictation: {now['headline']}")

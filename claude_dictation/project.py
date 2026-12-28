@@ -10,7 +10,6 @@ from pathlib import Path
 
 from .config import CONFIG_DIR, LEXICON_FILES, PROJECT_FILE, PROJECT_MAX_AGE_H, REPO_DIR, STATE_DIR, env, private_dir
 
-
 # Files that may hold a secret, by name. They are never read, also through a link.
 NEVER_READ = re.compile(r"(^|/)(\.env[^/]*|.*\.(pem|key|p12|pfx|crt|sqlite3?|db)|.*(secret|credential|token).*)$", re.I)
 
@@ -167,15 +166,17 @@ def project_context(project: Path | None, tech: bool = False) -> tuple[str, list
         parts.append(f'<glossary source="personal">\n{g}\n</glossary>')
         terms += glossary_terms(g)
     if tech:
-        for label, f in lexicon_files(project):
-            lx = read_head(project, label, 12000) if label != "personal" else _personal("lexicon.md", 12000)
+        for label, _ in lexicon_files(project):
+            lx = (read_head(project, label, 12000) if project and label != "personal" else
+                  _personal("lexicon.md", 12000))
             if not lx:
                 continue
             parts.append(f'<lexicon source="{label}">\n{lx}\n</lexicon>')
             terms += re.findall(r"`([^`\n]{1,48})`", lx)  # only code names: the rest are plain phrases
-    seen: set[str] = set()
-    uniq = [t for t in terms if t and not (t.lower() in seen or seen.add(t.lower()))]
-    return "\n\n".join(parts), uniq
+    once: dict[str, str] = {}
+    for term in filter(None, terms):
+        once.setdefault(term.lower(), term)
+    return "\n\n".join(parts), list(once.values())
 
 
 def _ensure(root: Path, rel: str, template: str, fallback: str) -> Path:

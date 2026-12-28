@@ -55,8 +55,8 @@ class RightWindow(unittest.TestCase):
             self.assertEqual(s.pasted(), ["ydotool key 29:1 47:1 47:0 29:0"])
 
     def test_a_kdotool_that_hangs_loses_nothing(self):
-        with Service() as s, mock.patch.object(windows.subprocess, "run",
-                                               side_effect=windows.subprocess.TimeoutExpired("kdotool", 2)):
+        with Service(), mock.patch.object(windows.subprocess, "run",
+                                          side_effect=windows.subprocess.TimeoutExpired("kdotool", 2)):
             self.assertFalse(windows.activate(FRONT))
 
 
@@ -69,13 +69,14 @@ class Paste(unittest.TestCase):
             clipboard.set_clipboard(text)
             until(lambda: kept.exists() and b"</ul>" in kept.read_bytes())
         parts = kept.read_bytes().split(b"\0")
-        offered = dict(zip(parts[::2], parts[1::2]))
+        offered = dict(zip(parts[::2], parts[1::2], strict=False))
         self.assertEqual(offered[b"text/plain;charset=utf-8"].decode(), text)
         for tag in (b"<ol><li>", b"<code>make</code>", b"<strong>Stop</strong>", b"<ul><li>a<ul><li>b"):
             self.assertIn(tag, offered[b"text/html"])
 
     def test_the_last_dictations_offer_is_not_this_one(self):
-        with sandbox.Programs(helper="exit 1", wl_paste="echo text/html", wl_copy=f'cat >"{sandbox.ROOT}/fell-back"') as p, \
+        with sandbox.Programs(helper="exit 1", wl_paste="echo text/html",
+                              wl_copy=f'cat >"{sandbox.ROOT}/fell-back"') as p, \
                 mock.patch.object(clipboard, "clip_helper", lambda: str(p.dir / "helper")):
             clipboard.set_clipboard("new")
         self.assertEqual((sandbox.ROOT / "fell-back").read_text(), "new")
@@ -128,7 +129,8 @@ class Notifications(unittest.TestCase):
             self.assertGreater(stays[problem], stays["pasted"])
 
     def test_which_are_shown(self):  # DIC-17.4
-        for level, shown in (("all", ["recording", "pasted", "silent", "error"]), ("results", ["pasted", "silent", "error"]),
+        for level, shown in (("all", ["recording", "pasted", "silent", "error"]),
+                             ("results", ["pasted", "silent", "error"]),
                              ("errors", ["silent", "error"]), ("none", [])):
             with self.subTest(level), sandbox.Programs(notify_send="echo 7") as p, \
                     mock.patch.object(notify, "NOTIFY_LEVEL", level):

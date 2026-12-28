@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import time
 import unicodedata
+from typing import Any
 
 from . import clipboard, windows
 from .config import FOCUS, PASTE_KEYS, PASTE_KEYS_FALLBACK, RESTORE_CLIPBOARD
@@ -23,7 +24,7 @@ def plain_text(text: str) -> str:
     return "".join(c for c in text if c in "\n\t\u200c\u200d" or unicodedata.category(c) not in ("Cc", "Cf"))
 
 
-def _run(cmd: list[str], limit: float, **more) -> bool:
+def _run(cmd: list[str], limit: float, **more: Any) -> bool:
     """Runs a program that should end by itself. One that hangs counts as failed, so later dictations go on."""
     try:
         return subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=limit,

@@ -14,7 +14,10 @@ import sandbox
 TOOLS = ("grep", "cp", "ln", "rm", "mkdir", "chmod", "dirname", "basename", "readlink", "sort", "install", "awk")
 PYTHON = """case "$1 $2" in
   "-c import gi"*) exit 0;;
-  "-m venv") mkdir -p "$3/bin"; for p in python pip; do printf '#!/bin/sh\\n' >"$3/bin/$p"; chmod +x "$3/bin/$p"; done;;
+  "-m venv") mkdir -p "$3/bin"
+    for p in python pip; do
+      printf '#!/bin/sh\\necho "venv-%s $*" >>"%s/calls.log"\\n' "$p" "${0%/*}" >"$3/bin/$p"; chmod +x "$3/bin/$p"
+    done;;
   *) exec /usr/bin/python3 "$@";;
 esac"""
 MINE = {"model": "opus", "note": "é",
@@ -29,7 +32,7 @@ class Machine(unittest.TestCase):
         self.repo.mkdir()
         for part in ("claude_dictation", "config", "clip", "examples"):
             shutil.copytree(sandbox.REPO / part, self.repo / part, ignore=shutil.ignore_patterns("__pycache__"))
-        for part in ("install.sh", "uninstall.sh", "dictate.py"):
+        for part in ("install.sh", "uninstall.sh", "dictate.py", "requirements.lock"):
             shutil.copy(sandbox.REPO / part, self.repo)
         self.settings = self.home / ".claude" / "settings.json"
         self.settings.parent.mkdir()
@@ -81,12 +84,18 @@ class Install(Machine):
         self.assertIn("==> Checking the installation", text)
         self.assertIn("] pw-record installed", text)
         self.assertEqual(os.readlink(self.home / ".local/bin/dictate"), str(self.repo / "dictate.py"))
-        self.assertIn(f"-I {self.repo}/dictate.py serve", (self.home / ".config/systemd/user/dictate.service").read_text())
+        unit = (self.home / ".config/systemd/user/dictate.service").read_text()
+        self.assertIn(f"-I {self.repo}/dictate.py serve", unit)
         (self.config / "env").write_text("DICTATE_NOTIFY=errors\n")
         (self.config / "anthropic_key").write_text("key")
         before = self.tree()
         self.assertEqual(self.run_script("install.sh")[0], 0)
         self.assertEqual(self.tree(), before)
+
+    def test_only_the_locked_packages(self):  # the threat model's SEC-SUPPLY
+        self.run_script("install.sh")
+        self.assertEqual(self.programs.calls("venv-pip"), ["venv-pip install --quiet --disable-pip-version-check "
+                                                           f"--require-hashes -r {self.repo}/requirements.lock"])
 
     def test_packages_only_on_a_yes(self):  # DIC-21.2
         (self.programs.dir / "kdialog").unlink()
@@ -94,7 +103,8 @@ class Install(Machine):
                                      ((("[y/N] ", "y"), ("(Enter to skip): ", "")), 0, 1)):
             with self.subTest(answers=answers):
                 got, text = self.run_script("install.sh", answers=answers)
-                self.assertEqual((got, len(self.programs.calls("sudo pacman -S --needed kdialog"))), (code, asked), text)
+                times = len(self.programs.calls("sudo pacman -S --needed kdialog"))
+                self.assertEqual((got, times), (code, asked), text)
                 self.assertIn("Missing packages: kdialog", text)
 
     def test_claude_codes_settings(self):  # DIC-21.3
@@ -143,7 +153,8 @@ class Install(Machine):
         self.assertIn("already configured", text)
         self.assertNotIn("No API key yet", text)
         (self.config / "env").unlink()
-        self.assertIn("No API key yet", self.run_script("install.sh", DICTATE_ANTHROPIC_API_KEY="only-in-this-shell")[1])
+        text = self.run_script("install.sh", DICTATE_ANTHROPIC_API_KEY="only-in-this-shell")[1]
+        self.assertIn("No API key yet", text)
 
     def test_dry_run_changes_nothing(self):  # DIC-21.6
         for script, step in (("install.sh", "would add SessionStart"), ("uninstall.sh", "==> Claude Code hooks")):
