@@ -65,4 +65,4 @@ Two kinds, each with one owner, `config.py`.
 
 The tests run the real package with stand-ins for what is outside: small programs on the `PATH`, and stand-ins for Whisper and Claude. They keep to a folder of their own, so they never touch the user's settings.
 
-`tests/replay.py` asks the real Claude to tidy a few made-up dictations, and checks the results. It costs a few cents, so it is run by hand when a prompt or model changes.
+No test asks the real Claude. After a change to a prompt or a model, try a few dictations with `dictate clean`.
