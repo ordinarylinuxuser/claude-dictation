@@ -29,12 +29,13 @@ What dictation keeps, how it is shaped, and what removes it. There is no databas
 
 | Field | What it is |
 | --- | --- |
-| `ts`, `project`, `mode`, `tech` | When, where, and how it was dictated |
+| `ts` | When, in local time with its offset from UTC. Lines from before 2026-12-28 have no offset. |
+| `project`, `mode`, `tech` | Where and how it was dictated |
 | `raw` | The words as heard |
-| `cleaned` | The tidied text, or null when tidying failed |
+| `cleaned` | The tidied text. The words as heard when Claude could not be asked, and then `claude` is null. Null when tidying broke off. |
 | `final` | What the user accepted, or null when they discarded it or it failed first |
 | `warning`, `error` | What was said to the user, or null |
-| `delivery` | `pasted`, `copied`, `printed`, or null |
+| `delivery` | `pasted`, `copied`, or null |
 | `audio_s`, `stt_s`, `cleanup_s`, `whisper`, `claude` | Lengths, times, and models |
 
 "Paste again" reads only `final`. A line that cannot be read is passed over.

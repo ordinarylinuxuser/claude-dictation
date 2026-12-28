@@ -44,7 +44,7 @@ def run(mic: bool) -> int:
         active = subprocess.run(["systemctl", "--user", "is-active", unit], capture_output=True,
                                 text=True).stdout.strip() == "active"
         check(active, f"service {unit} running", f"systemctl --user enable --now {unit}", optional=optional)
-    status = ipc.status()
+    status = ipc.status(settings=True)
     check(status is not None, "dictation service answers", f"journalctl --user -u {APP}")
     used = (status or {}).get("settings")
     if used is not None:

@@ -1,6 +1,6 @@
 # Installed by install.sh as ~/.config/systemd/user/dictate.service (@REPO@ = this repo's path).
 [Unit]
-Description=Claude Dictation (Whisper + Claude Haiku cleanup)
+Description=Claude Dictation (Whisper + Claude cleanup)
 After=pipewire.service graphical-session.target
 PartOf=graphical-session.target
 

@@ -66,7 +66,7 @@ class Doctor(unittest.TestCase):
         """record: what pw-record does with the file, its last argument."""
         programs = {**self.ALL, "systemctl": "echo active", "pw_record": record, **changes}
         with sandbox.Programs(**{k: v for k, v in programs.items() if v is not None}) as p, \
-                mock.patch.object(ipc, "status", lambda: status):
+                mock.patch.object(ipc, "status", lambda settings: status):
             return (*sandbox.output(doctor.run, mic), p)
 
     def test_says_what_is_wrong_and_how_to_fix_it(self):  # DIC-23.1

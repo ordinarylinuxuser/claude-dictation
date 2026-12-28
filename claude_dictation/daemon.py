@@ -15,6 +15,7 @@ import subprocess
 import sys
 import threading
 import time
+import traceback
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -36,9 +37,10 @@ STAGE_TEXT = {"transcribing": "transcribing", "cleaning": "tidying up", "reviewi
 
 @dataclass
 class Job:
+    """One dictation. What was chosen when it started holds until it is done."""
     id: int
     mode: str
-    project: str | None
+    project: Path | None
     show_preview: bool
     autostop: bool
     tech: bool
@@ -47,6 +49,10 @@ class Job:
     notify: Notifier = field(default_factory=Notifier)
     duration: float = 0.0
     target_window: str | None = None
+    limit: threading.Timer | None = None  # ends a recording that is too long
+    announced: threading.Event = field(default_factory=threading.Event)  # its first notification is out
+    recorded: threading.Event = field(default_factory=threading.Event)   # the recording is closed, and can be read
+    usable: bool = False  # there is something to transcribe
 
 
 class NoPreview(Exception):
@@ -69,6 +75,8 @@ def review(raw: str, cleaned: str, warning: str | None) -> str | None:
 
 
 class Daemon:
+    """The service. self.lock guards the state below, and is never held while another program runs."""
+
     def __init__(self) -> None:
         self.transcribe = Transcriber()
         self.clean = Cleaner()
@@ -86,62 +94,80 @@ class Daemon:
     # ------------------------------------------------------------ recording
 
     def start(self, mode: str, project: str | None, show_preview: bool | None, tech: bool | None = None) -> str:
-        if self.recording:
-            return "already recording"
-        private_dir(RUNTIME)
-        job_id = next(self._ids)
-        autostop = autostop_enabled()
-        wav = RUNTIME / f"{APP}-{int(time.time() * 1000)}-{job_id}.wav"
-        on_pause = (lambda: self.handle({"cmd": "stop", "job": job_id, "auto": True})) if autostop else None
-        job = Job(job_id, mode, project, preview_enabled() if show_preview is None else show_preview,
-                  autostop, tech_enabled() if tech is None else tech, wav, Recorder(wav, on_pause))
-        try:
-            job.recorder.start()
-        except OSError as e:
-            job.notify("error", "Can't record: pw-record isn't installed. Install the pipewire package."
-                       if isinstance(e, FileNotFoundError) else f"Can't record: {e}")
+        """Starts a recording, unless there is one."""
+        with self.lock:
+            if self.recording:
+                return "already recording"
+            private_dir(RUNTIME)
+            job_id = next(self._ids)
+            autostop = autostop_enabled()
+            wav = RUNTIME / f"{APP}-{int(time.time() * 1000)}-{job_id}.wav"
+            on_pause = (lambda: self.stop(job_id)) if autostop else None
+            job = Job(job_id, mode, resolve_project(project), preview_enabled() if show_preview is None else show_preview,
+                      autostop, tech_enabled() if tech is None else tech, wav, Recorder(wav, on_pause))
+            try:
+                job.recorder.start()
+            except OSError as e:
+                failure = ("pw-record isn't installed. Install the pipewire package."
+                           if isinstance(e, FileNotFoundError) else str(e))
+            else:
+                failure, self.recording, earlier = None, job, self.pending
+                job.limit = threading.Timer(MAX_SECONDS, self.stop, (job_id,))
+                job.limit.daemon = True
+                job.limit.start()
+        if failure:
+            job.notify("error", f"Can't record: {failure}")
             return "cannot record"
-        self.recording = job
-        timer = threading.Timer(MAX_SECONDS, lambda: self.handle({"cmd": "stop", "job": job_id}))
-        timer.daemon = True
-        timer.start()
-        if mode != "raw":
-            self.clean.warm()  # opens the API connection while you talk
-        proj = resolve_project(project)
-        line = describe(mode, job.show_preview, proj, autostop, job.tech, bool(lexicon_files(proj)))
-        if self.pending:
-            line += f" · {self.pending} earlier still in progress"
-        job.notify("recording", line)
+        line = describe(mode, job.show_preview, job.project, autostop, job.tech, bool(lexicon_files(job.project)))
+        job.notify("recording", line + (f" · {earlier} earlier still in progress" if earlier else ""))
+        job.announced.set()
         return "recording"
 
-    def stop(self, job_id: int | None = None, auto: bool = False) -> str:
-        job = self.recording
-        if not job or (job_id is not None and job.id != job_id):
+    def _take(self, job_id: int | None, queue_it: bool) -> Job | None:
+        """Ends the recording as far as the state goes. job_id: only that one, for a timer or a pause that comes late."""
+        with self.lock:
+            job = self.recording
+            if not job or (job_id is not None and job.id != job_id):
+                return None
+            self.recording = None
+            if queue_it:  # here, so recordings are worked on in the order they were made
+                self.pending += 1
+                self.jobs.put(job)
+        job.limit.cancel()
+        return job
+
+    def stop(self, job_id: int | None = None) -> str:
+        """Ends the recording, and has the worker take it from there."""
+        job = self._take(job_id, queue_it=True)
+        if not job:
             return "not recording"
-        self.recording = None
-        # The window focused now is where you want the text (with auto-stop: where you were dictating).
-        job.target_window = windows.active_window()
-        ended_early = job.recorder.ended_early
-        job.duration = job.recorder.stop()
-        if ended_early:
-            job.notify("error", "The recording stopped by itself. Check the microphone with: dictate doctor --mic")
-            self._discard(job)
-            return "cannot record"
-        if job.duration < SHORTEST:
-            job.notify("too-short", "Hold the recording a little longer.")
-            self._discard(job)
-            return "too short"
-        self.pending += 1
-        self.jobs.put(job)
-        return "processing"
+        try:
+            # The window focused now is where you want the text (with auto-stop: where you were dictating).
+            job.target_window = windows.active_window()
+            ended_early = job.recorder.ended_early
+            job.duration = job.recorder.stop()
+            job.announced.wait(5)  # so "Recording" never replaces a later notification
+            if ended_early:
+                job.notify("error", "The recording stopped by itself. Check the microphone with: dictate doctor --mic")
+                return "cannot record"
+            if job.duration < SHORTEST:
+                job.notify("too-short", "Hold the recording a little longer.")
+                return "too short"
+            if job.mode != "raw":
+                self.clean.warm()  # opens the connection while Whisper works; a longer idle one would be closed
+            job.usable = True
+            return "processing"
+        finally:
+            job.recorded.set()
 
     def cancel(self) -> str:
-        job = self.recording
+        """Throws the recording away."""
+        job = self._take(None, queue_it=False)
         if not job:
             return "nothing to cancel"
-        self.recording = None
         job.recorder.stop()
         self._discard(job)
+        job.announced.wait(5)
         job.notify("cancelled", "Nothing was pasted.")
         return "cancelled"
 
@@ -158,15 +184,20 @@ class Daemon:
     # ----------------------------------------------------------- processing
 
     def _worker(self) -> None:
+        try:
+            self.transcribe.load()  # here, so a recording can start while the model loads
+        except Exception as e:  # said again, to the user, with the first dictation
+            log(f"the speech model did not load: {e}")
         while True:
             job = self.jobs.get()
             self.current = job
             try:
-                self._process(job)
+                job.recorded.wait()
+                if job.usable:
+                    self._process(job)
             except Exception as e:  # keep the service alive whatever happens
-                import traceback
                 log("error: " + "".join(traceback.format_exception(e)))
-                job.notify("error", f"{e}. Details: journalctl --user -u {APP}")
+                job.notify("error", f"{str(e).rstrip('.')}. To find out more: dictate doctor")
             finally:
                 self._discard(job)
                 with self.lock:
@@ -181,7 +212,7 @@ class Daemon:
                                  "In a VM, check that the viewer's recording stream goes to your mic. "
                                  "Test with: dictate doctor --mic")
             return
-        project = resolve_project(job.project)
+        project = job.project
         tech = job.tech and job.mode != "raw"
         context, terms = project_context(project, tech)
         line = describe(job.mode, job.show_preview, project, tech=tech, lexicon=bool(lexicon_files(project)))
@@ -194,18 +225,21 @@ class Daemon:
             job.notify("no-speech", "Speak a little closer to the mic, or check it with: dictate doctor --mic")
             return
         # From here on there are words, so the history gets its row whatever fails.
-        row = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "project": str(project or ""), "mode": job.mode, "tech": tech,
+        row = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "project": str(project or ""), "mode": job.mode, "tech": tech,
                "audio_s": round(job.duration, 2), "stt_s": round(t1 - t0, 2), "cleanup_s": None,
                "whisper": WHISPER_MODEL, "claude": None, "raw": raw, "cleaned": None, "final": None, "warning": None,
                "delivery": None, "error": None}
+        failure = None
         try:
             self._tidy(job, row, context, line)
             self._hand_over(job, row)
         except Exception as e:
+            failure = e
             row["error"] = str(e)
-            raise RuntimeError(f"{e}. What you said is in the history" if HISTORY else str(e)) from e
-        finally:
-            history.append(row)
+        kept = history.append(row)
+        if failure:
+            where = "What you said is in the history" if kept else f"What you said: {raw}"
+            raise RuntimeError(f"{str(failure).rstrip('.')}. {where}") from failure
 
     def _tidy(self, job: Job, row: dict, context: str, line: str) -> None:
         """Has Claude turn the words into the prompt, and notes the result in the row."""
@@ -239,7 +273,7 @@ class Daemon:
                 return
         row["final"] = self.last_text = text
         self.stage = "delivering"
-        row["delivery"] = deliver(text, how, job.notify, job.target_window)
+        row["delivery"] = deliver(text, how, job.notify, job.target_window, after_dialog=job.show_preview)
         if warning:
             job.notify("check", warning)
         elif row["delivery"] == "pasted":
@@ -255,53 +289,70 @@ class Daemon:
         return "pasting"
 
     def _repaste(self, text: str) -> None:
-        if deliver(text, DELIVERY, self.notify) == "pasted":
-            self.notify("pasted", text)
+        try:
+            if deliver(text, DELIVERY, self.notify) == "pasted":
+                self.notify("pasted", text)
+        except Exception as e:  # nobody waits for this thread, so it has to say so itself
+            log("error: " + "".join(traceback.format_exception(e)))
+            self.notify("error", f"{str(e).rstrip('.')}. To find out more: dictate doctor")
 
     # ------------------------------------------------------------ interface
 
-    def status(self) -> dict:
-        rec, cur = self.recording, self.current
-        state = "recording" if rec else "processing" if self.pending else "idle"
-        job = rec or cur
+    def status(self, settings: bool = False) -> dict:
+        """What the tray shows. settings: also those the service runs with, for doctor."""
+        with self.lock:
+            rec, job, pending, stage = self.recording, self.recording or self.current, self.pending, self.stage
+        mode, preview, autostop, tech = default_mode(), preview_enabled(), autostop_enabled(), tech_enabled()
+        project = resolve_project()
+        shown = job.project if job else project
         return {
-            "state": state, "stage": self.stage, "stage_text": STAGE_TEXT.get(self.stage, ""),
-            "pending": self.pending,
-            "mode": job.mode if job else default_mode(), "default_mode": default_mode(),
-            "preview": job.show_preview if job else preview_enabled(),
-            "autostop": rec.autostop if rec else autostop_enabled(),
-            "tech": job.tech if job else tech_enabled(), "default_tech": tech_enabled(),
-            "lexicon": bool(lexicon_files(resolve_project())),
-            "seconds": round(rec.recorder.seconds) if rec else 0,
-            "project": str(resolve_project() or ""), "whisper": WHISPER_MODEL,
-            "recording": bool(rec), "busy": bool(self.pending), "settings": in_use(),
+            "state": "recording" if rec else "processing" if pending else "idle",
+            "stage_text": STAGE_TEXT.get(stage, ""), "pending": pending,
+            "mode": job.mode if job else mode, "preview": job.show_preview if job else preview,
+            "autostop": rec.autostop if rec else autostop, "tech": job.tech if job else tech,
+            "defaults": {"mode": mode, "preview": preview, "autostop": autostop, "tech": tech},
+            "project": str(shown or ""), "lexicon": bool(lexicon_files(shown)), "can_scan": project is not None,
+            "seconds": round(rec.recorder.seconds) if rec else 0, "whisper": WHISPER_MODEL,
+            **({"settings": in_use()} if settings else {}),
         }
 
     def handle(self, req: dict) -> str:
-        with self.lock:
-            cmd = req.get("cmd")
-            if cmd == "toggle":
-                if self.recording:
-                    return self.stop()
-                return self.start(req.get("mode") or default_mode(), req.get("project"), req.get("preview"),
-                                  req.get("tech"))
-            if cmd == "start":
-                return self.start(req.get("mode") or default_mode(), req.get("project"), req.get("preview"),
-                                  req.get("tech"))
-            if cmd == "stop":
-                return self.stop(req.get("job"), req.get("auto", False))
-            if cmd == "cancel":
-                return self.cancel()
-            if cmd == "repaste":
-                return self.repaste()
-            if cmd == "status":
-                return json.dumps(self.status())
-            if cmd == "notice":  # settings changed from the CLI or tray: reuse the service's bubble
-                self.notify(req.get("state", "setting"), req.get("body", ""))
-                return "ok"
-            return f"unknown command {cmd!r}"
+        """Answers one request from a command or the tray."""
+        cmd = req.get("cmd")
+        if cmd in ("toggle", "start"):
+            if cmd == "toggle" and self.recording:
+                return self.stop()
+            return self.start(req.get("mode") or default_mode(), req.get("project"), req.get("preview"), req.get("tech"))
+        if cmd == "stop":
+            return self.stop()
+        if cmd == "cancel":
+            return self.cancel()
+        if cmd == "repaste":
+            return self.repaste()
+        if cmd == "status":
+            return json.dumps(self.status(req.get("settings", False)))
+        if cmd == "notice":  # settings changed from the CLI or tray: reuse the service's bubble
+            self.notify(req.get("state", "setting"), req.get("body", ""))
+            return "ok"
+        return f"error: unknown command {cmd!r}"
+
+    def _answer(self, conn: socket.socket) -> None:
+        """One request and one reply. A client that is slow, or that left, bothers nobody else."""
+        with conn:
+            try:
+                conn.settimeout(5)
+                req = json.loads(conn.recv(65536).decode() or "{}")
+                try:
+                    reply = self.handle(req)
+                except Exception as e:
+                    log("error: " + "".join(traceback.format_exception(e)))
+                    reply = f"error: {e}"
+                conn.sendall(reply.encode())
+            except (OSError, ValueError) as e:
+                log(f"a request was not answered: {e!r}")
 
     def serve(self) -> None:
+        """Listens for requests until the service is stopped."""
         private_dir(RUNTIME)
         self.sweep()
         SOCK.unlink(missing_ok=True)
@@ -315,9 +366,4 @@ class Daemon:
         signal.signal(signal.SIGTERM, lambda *_: (SOCK.unlink(missing_ok=True), self.sweep(), sys.exit(0)))
         while True:
             conn, _ = srv.accept()
-            with conn:
-                try:
-                    req = json.loads(conn.recv(65536).decode() or "{}")
-                    conn.sendall(self.handle(req).encode())
-                except Exception as e:
-                    conn.sendall(f"error: {e!r}".encode())
+            threading.Thread(target=self._answer, args=(conn,), daemon=True).start()

@@ -1,4 +1,6 @@
 """Pasting into the right window, the clipboard, notifications, and what the tray says."""
+import os
+import subprocess
 import unittest
 from unittest import mock
 
@@ -39,6 +41,19 @@ class RightWindow(unittest.TestCase):
             self.switched(s)
             self.assertEqual(len(s.pasted()), 1)
 
+    def test_unknown_window_is_not_the_right_window(self):  # DIC-14.1
+        with Service(programs={"kdotool": "exit 1"}) as s:
+            s.say("words")
+            self.assertEqual((s.pasted(), s.clipboard.read_text()), ([], "words"))
+            self.assertIn("isn't clear which window", s.programs.calls("notify-send")[-1])
+
+    def test_off_pastes_where_i_am_with_that_windows_key(self):
+        with Service() as s, mock.patch.object(deliver, "FOCUS", "off"):
+            s.programs.add("kdotool", f'case "$1 $2" in getactivewindow*) cat {s.window};; '
+                                      f'*{FRONT}) echo konsole;; *) echo kate;; esac')
+            self.switched(s)
+            self.assertEqual(s.pasted(), ["ydotool key 29:1 47:1 47:0 29:0"])
+
     def test_a_kdotool_that_hangs_loses_nothing(self):
         with Service() as s, mock.patch.object(windows.subprocess, "run",
                                                side_effect=windows.subprocess.TimeoutExpired("kdotool", 2)):
@@ -49,7 +64,7 @@ class Paste(unittest.TestCase):
     def test_both_kinds_are_offered(self):  # DIC-15.1, DIC-15.2
         text = "Two things.\n\n1. Run `make`\n2. **Stop**\n\n- a\n  - b"
         kept = sandbox.ROOT / "offered"
-        with sandbox.Programs(helper=f'cat >"{kept}"', wl_paste="echo text/html") as p, \
+        with sandbox.Programs(helper=f'cat >"{kept}"; sleep 0.3', wl_paste=f'cat "{kept}"') as p, \
                 mock.patch.object(clipboard, "clip_helper", lambda: str(p.dir / "helper")):
             clipboard.set_clipboard(text)
             until(lambda: kept.exists() and b"</ul>" in kept.read_bytes())
@@ -58,6 +73,12 @@ class Paste(unittest.TestCase):
         self.assertEqual(offered[b"text/plain;charset=utf-8"].decode(), text)
         for tag in (b"<ol><li>", b"<code>make</code>", b"<strong>Stop</strong>", b"<ul><li>a<ul><li>b"):
             self.assertIn(tag, offered[b"text/html"])
+
+    def test_the_last_dictations_offer_is_not_this_one(self):
+        with sandbox.Programs(helper="exit 1", wl_paste="echo text/html", wl_copy=f'cat >"{sandbox.ROOT}/fell-back"') as p, \
+                mock.patch.object(clipboard, "clip_helper", lambda: str(p.dir / "helper")):
+            clipboard.set_clipboard("new")
+        self.assertEqual((sandbox.ROOT / "fell-back").read_text(), "new")
 
     def test_the_key_for_the_window(self):  # DIC-15.3
         for window_class, keys in (("claude", "29:1 47:1 47:0 29:0"), ("konsole", "29:1 42:1 47:1 47:0 42:0 29:0")):
@@ -86,7 +107,8 @@ class Paste(unittest.TestCase):
             self.assertEqual(s.programs.calls("ydotool"), ["ydotool type --key-delay 3 -- one two"])
 
     def test_nothing_a_terminal_would_act_on(self):
-        for given, left in (("a\x1b[201~rm\x07", "a[201~rm"), ("a\r\nb\rc\td", "a\nb\nc\td"), ("é\x9b1m—ok", "é1m—ok")):
+        for given, left in (("a\x1b[201~rm\x07", "a[201~rm"), ("a\r\nb\rc\td", "a\nb\nc\td"), ("é\x9b1m—ok", "é1m—ok"),
+                            ("a\u202eb\U000e0041c\u200b", "abc"), ("👩\u200d💻", "👩\u200d💻")):
             self.assertEqual(deliver.plain_text(given), left)
 
 
@@ -141,12 +163,28 @@ class Tray(unittest.TestCase):
         icons = {p.name: p.read_text() for p in (sandbox.ROOT / "icons").iterdir()}
         self.assertEqual(len(set(icons.values())), len(tray.COLORS) * len(config.MODES))  # each looks different
 
+    def test_the_menu(self):  # DIC-18.2, DIC-18.3, DIC-18.4, DIC-18.5
+        """The real menu, on a screen of its own, with a stand-in service."""
+        read, write = os.pipe()
+        with subprocess.Popen(["Xvfb", "-displayfd", str(write), "-nolisten", "tcp"], pass_fds=[write],
+                              stderr=subprocess.DEVNULL) as screen, os.fdopen(read) as number:
+            os.close(write)
+            try:
+                env = {**os.environ, "DISPLAY": f":{number.readline().strip()}", "GDK_BACKEND": "x11"}
+                r = subprocess.run(["dbus-run-session", "--", "/usr/bin/python3",
+                                    str(sandbox.REPO / "tests" / "tray_menu.py")], env=env, capture_output=True,
+                                   text=True, timeout=30)
+            finally:
+                screen.terminate()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("menu ok", r.stdout)
+
     def test_follows_what_a_command_sets(self):  # DIC-18.3
         with Service() as s:
-            for command, key, value in ((["mode", "raw"], "default_mode", "raw"), (["preview", "on"], "preview", True),
-                                        (["autostop", "on"], "autostop", True), (["tech", "on"], "default_tech", True)):
+            for command, key, value in ((["mode", "raw"], "mode", "raw"), (["preview", "on"], "preview", True),
+                                        (["autostop", "on"], "autostop", True), (["tech", "on"], "tech", True)):
                 sandbox.output(cli.main, command)
-                self.assertEqual(s.daemon.status()[key], value)
+                self.assertEqual(tray.view(s.daemon.status())["defaults"][key], value)
 
 
 if __name__ == "__main__":

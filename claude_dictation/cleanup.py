@@ -1,4 +1,4 @@
-"""Claude Haiku turns the transcript into the prompt you meant. Structure mode returns JSON we lay out."""
+"""Claude turns the transcript into the prompt you meant. Structure mode returns JSON we lay out."""
 from __future__ import annotations
 
 import json
@@ -59,6 +59,7 @@ def render_structure(data: dict) -> str:
 
 
 def load_system_prompt() -> str:
+    """The prompt that says how to tidy: yours, if you made one."""
     override = CONFIG_DIR / "system-prompt.md"
     return (override if override.is_file() else PROMPT_FILE).read_text()
 
@@ -81,12 +82,12 @@ def reasoning(model: str, effort: str) -> tuple[dict, dict]:
 
 
 def pick_model(mode: str, tech: bool) -> tuple[str, str, float]:
-    """(model, effort, timeout) for a dictation."""
+    """(model, effort, timeout) for a dictation. The one retry makes the longest wait twice the timeout."""
     if mode == "structure":
-        return STRUCTURE_MODEL, STRUCTURE_EFFORT, 60.0
+        return STRUCTURE_MODEL, STRUCTURE_EFFORT, 30.0
     if tech:
-        return TECH_MODEL, TECH_EFFORT, 30.0
-    return CLAUDE_MODEL, "off", 20.0  # clean mode: no reasoning, fastest
+        return TECH_MODEL, TECH_EFFORT, 15.0
+    return CLAUDE_MODEL, "off", 10.0  # clean mode: no reasoning, fastest
 
 
 class Cleaner:
@@ -110,7 +111,7 @@ class Cleaner:
             return self._client
 
     def warm(self) -> None:
-        """Opens the HTTPS connection while you're still talking (a free metadata call, no tokens)."""
+        """Opens the HTTPS connection before it is needed (a free metadata call, no tokens)."""
         def run() -> None:
             try:
                 self._get_client().models.retrieve(CLAUDE_MODEL)
@@ -122,6 +123,7 @@ class Cleaner:
         """Returns (text, warning). Falls back to the raw transcript on any API problem.
 
         tech: also translate plain descriptions into technical terms (see "Technical wording" in the prompt)."""
+        self.last_model = None
         transcript = transcript.strip()
         if mode == "raw" or not transcript:
             return transcript, None
@@ -156,26 +158,26 @@ class Cleaner:
         except TypeError as e:  # the SDK raises this when it finds no credentials at all
             if "authentication" not in str(e):
                 raise
-            return transcript, "Haiku cleanup skipped: no API key configured (see setup guide)"
+            return transcript, "not tidied: there is no API key. To add one, run: dictate doctor"
         except anthropic.AuthenticationError:
-            return transcript, "Haiku cleanup skipped: API key rejected"
+            return transcript, "not tidied: Anthropic rejected the API key"
         except anthropic.RateLimitError:
-            return transcript, "Haiku cleanup skipped: rate limited"
+            return transcript, "not tidied: too many requests for now (rate limited)"
         except anthropic.APIStatusError as e:
-            return transcript, f"Haiku cleanup failed (HTTP {e.status_code})"
+            return transcript, f"not tidied: Anthropic had a problem (HTTP {e.status_code})"
         except anthropic.APIConnectionError:
-            return transcript, "Haiku cleanup skipped: no connection"
+            return transcript, "not tidied: no connection to Anthropic"
         if resp.stop_reason == "refusal":
-            return transcript, "Haiku declined to rewrite this; showing the raw transcript"
+            return transcript, "not tidied: Claude declined to rewrite this"
         text = "".join(b.text for b in resp.content if b.type == "text").strip()
         warning = None
         if mode == "structure" and resp.stop_reason != "max_tokens":
             try:
                 text = render_structure(json.loads(text))
             except (ValueError, AttributeError, TypeError):
-                return transcript, "structure output could not be read; showing the raw transcript"
+                return transcript, "not tidied: Claude's answer could not be read"
         if resp.stop_reason == "max_tokens":
-            warning = "cleanup was cut off"
+            warning = "the tidied text was cut off"
         elif len(text.split()) > 1.5 * len(transcript.split()) + 25:
-            warning = "cleanup is much longer than what you said; it may have answered instead of rewriting"
+            warning = "this is much longer than what you said; Claude may have answered instead of rewriting"
         return text, warning

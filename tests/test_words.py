@@ -63,7 +63,8 @@ class Names(Folder):
                 return super().__call__(raw, context, *rest)
 
         with Service(Listening()) as s:
-            s.daemon.transcribe = lambda wav, terms: heard.append(terms) or "words"
+            s.hear = lambda wav, terms: heard.append(terms) or "words"
+            s.daemon.transcribe.hear = s.hear
             for names in ("- `orbitd`: the daemon\n", "- `orbitd`: the daemon\n- `kubectl`: heard as cube control\n"):
                 self.write(".claude/dictation.md", names)
                 self.hook(self.root)

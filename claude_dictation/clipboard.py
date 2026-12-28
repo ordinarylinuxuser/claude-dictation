@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 import time
+import uuid
 
 from .config import REPO_DIR, RICH_PASTE, log
 
@@ -59,6 +60,7 @@ def md_to_html(md: str) -> str:
 
 
 def clip_helper() -> str | None:
+    """The program that offers several kinds of text at once, if it was built."""
     for p in (REPO_DIR / "clip" / "wl-copy-multi", shutil.which("wl-copy-multi")):
         if p and os.access(p, os.X_OK):
             return str(p)
@@ -66,39 +68,60 @@ def clip_helper() -> str | None:
 
 
 def set_clipboard(text: str) -> None:
+    """Puts text on the clipboard, as Markdown and as HTML where it can. Raises RuntimeError if it could not."""
     helper = clip_helper() if RICH_PASTE else None
-    if helper:
-        plain = text.encode()
-        payload = b""
-        for mime in ("text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "STRING", "TEXT"):
-            payload += mime.encode() + b"\0" + plain + b"\0"
-        payload += b"text/html\0" + md_to_html(text).encode() + b"\0"
+    if helper and _offer(helper, text):
+        return
+    _wl_copy(text.encode())
+
+
+def _offer(helper: str, text: str) -> bool:
+    """Has the helper offer text, and waits until the desktop shows this very offer."""
+    mark = f"application/x-dictate-{uuid.uuid4().hex}"  # the last dictation's offer has text/html too
+    plain = text.encode()
+    parts = [(mime, plain) for mime in ("text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "STRING", "TEXT")]
+    parts += [("text/html", md_to_html(text).encode()), (mark, b"")]
+    try:
         proc = subprocess.Popen([helper], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
                                 stderr=subprocess.DEVNULL, start_new_session=True)  # keeps serving after we return
-        proc.stdin.write(payload)
-        proc.stdin.close()
-        for _ in range(20):  # wait until the compositor shows our selection
-            if b"text/html" in (_wl_paste("--list-types") or b""):
-                return
-            time.sleep(0.05)
-        log("wl-copy-multi did not take the clipboard; falling back to wl-copy")
-    if subprocess.run(["wl-copy"], input=text.encode(), stdout=subprocess.DEVNULL,
-                      stderr=subprocess.DEVNULL).returncode:
+        with proc.stdin as pipe:
+            pipe.write(b"".join(mime.encode() + b"\0" + data + b"\0" for mime, data in parts))
+    except OSError as e:
+        log(f"wl-copy-multi failed: {e}")
+        return False
+    end = time.monotonic() + 1.5
+    while time.monotonic() < end and proc.poll() is None:
+        if mark.encode() in (_wl_paste("--list-types", 0.5) or b""):
+            return True
+        time.sleep(0.02)
+    log("wl-copy-multi did not take the clipboard; falling back to wl-copy")
+    return False
+
+
+def _wl_copy(data: bytes) -> None:
+    try:
+        ok = subprocess.run(["wl-copy"], input=data, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            timeout=5).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        ok = False
+    if not ok:
         raise RuntimeError("The clipboard could not be set")
 
 
-def _wl_paste(option: str) -> bytes | None:
-    """wl-paste waits on the program that owns the clipboard, so it is given 2 seconds."""
+def _wl_paste(option: str, timeout: float = 2) -> bytes | None:
+    """wl-paste waits on the program that owns the clipboard, so it gets a limit."""
     try:
-        r = subprocess.run(["wl-paste", option], capture_output=True, timeout=2)
+        r = subprocess.run(["wl-paste", option], capture_output=True, timeout=timeout)
     except (OSError, subprocess.SubprocessError):
         return None
     return r.stdout if r.returncode == 0 else None
 
 
 def get_clipboard() -> bytes | None:
+    """The text on the clipboard, to put back later."""
     return _wl_paste("-n")
 
 
 def restore_clipboard(data: bytes) -> None:
-    subprocess.run(["wl-copy"], input=data, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    """Puts back what get_clipboard returned."""
+    _wl_copy(data)

@@ -1,4 +1,4 @@
-"""The dictation log: what Whisper heard, what Haiku made of it, and what you sent."""
+"""The dictation log: what Whisper heard, what Claude made of it, and what you sent."""
 from __future__ import annotations
 
 import json
@@ -10,10 +10,10 @@ from .config import HISTORY, HISTORY_FILE, STATE_DIR, log, private_dir
 TAIL = 1024 * 1024  # bytes read back for "paste again", so a long history costs nothing
 
 
-def append(entry: dict) -> None:
-    """Adds one dictation. Only you can read the file."""
+def append(entry: dict) -> bool:
+    """Adds one dictation, and says whether it did. Only you can read the file."""
     if not HISTORY:
-        return
+        return False
     try:
         private_dir(STATE_DIR)
         fd = os.open(HISTORY_FILE, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
@@ -22,6 +22,8 @@ def append(entry: dict) -> None:
             f.write(json.dumps(entry, ensure_ascii=False) + "\n")
     except OSError as e:  # a full disk must not make a dictation that was pasted look failed
         log(f"the history was not written: {e}")
+        return False
+    return True
 
 
 def last_text() -> str | None:

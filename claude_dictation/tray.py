@@ -2,13 +2,15 @@
 from __future__ import annotations
 
 import subprocess
+import threading
+import time
 from pathlib import Path
 
 from . import ipc
 from .config import (APP, DESKTOP_ID, HISTORY_FILE, MODES, REPO_DIR, RUNTIME, autostop_enabled, default_mode,
-                     preview_enabled, set_autostop, set_mode, set_preview, set_tech, tech_enabled)
+                     preview_enabled, private_dir, set_autostop, set_mode, set_preview, set_tech, tech_enabled)
 from .notify import describe
-from .project import glossary_path, lexicon_path, resolve_project
+from .project import glossary_path, lexicon_path
 
 COLORS = {"off": "#7f8c8d", "idle": "#3d6a99", "recording": "#d63a3a", "processing": "#d98e04"}
 
@@ -48,108 +50,143 @@ def headline(st: dict | None) -> str:
     return f"Ready · {line}"
 
 
+def view(st: dict | None) -> dict:
+    """What each part of the tray shows for a status. None: the service isn't running."""
+    state = "off" if st is None else st["state"]
+    defaults = st["defaults"] if st else {"mode": default_mode(), "preview": preview_enabled(),
+                                          "autostop": autostop_enabled(), "tech": tech_enabled()}
+    return {"headline": headline(st), "icon": f"dictate-{state}-{st['mode'] if st else defaults['mode']}",
+            "toggle": "Stop and paste" if state == "recording" else "Start dictation", "running": st is not None,
+            "can_cancel": state == "recording", "can_scan": bool(st and st["can_scan"]), "defaults": defaults}
+
+
+def _background(call, *args) -> None:
+    """The menu never waits: whatever asks the service, or opens something, runs beside it."""
+    threading.Thread(target=call, args=args, daemon=True).start()
+
+
+def _ask(cmd: str) -> None:
+    try:
+        ipc.request({"cmd": cmd})
+    except ipc.Slow:
+        pass  # the icon shows what became of it
+
+
+def _set(write, value: str, on_text: str, off_text: str = "") -> None:
+    result = write(value)
+    ipc.notice("setting", on_text.format(result) if result else off_text)
+
+
+class Tray:
+    """The icon and its menu. GTK is touched from its own thread only."""
+
+    SWITCHES = {  # its key in the status: label, writer, what is said when on, and when off
+        "preview": ("Show preview before pasting", set_preview,
+                    "Preview on: you review each dictation.", "Preview off: dictations paste directly."),
+        "autostop": ("Stop automatically after a pause", set_autostop,
+                     "Auto-stop on: recording ends after a pause.", "Auto-stop off: press the hotkey to stop."),
+        "tech": ("Technical wording (use the project's terms)", set_tech,
+                 "Technical wording on: plain descriptions become the project's terms.",
+                 "Technical wording off: your words are kept as you said them."),
+    }
+
+    def __init__(self, gtk, indicator_module) -> None:
+        self.gtk = gtk
+        self.updating = False  # set while refresh() changes the menu, so that doesn't count as a click
+        icons = private_dir(RUNTIME) / "dictate-icons"
+        write_icons(icons)
+        self.items: dict = {}
+        self.menu = self._build()
+        ind = self.indicator = indicator_module.Indicator.new(DESKTOP_ID, "dictate-off-clean",
+                                                              indicator_module.IndicatorCategory.APPLICATION_STATUS)
+        ind.set_icon_theme_path(str(icons))
+        ind.set_status(indicator_module.IndicatorStatus.ACTIVE)
+        ind.set_title("Claude Dictation")
+        ind.set_menu(self.menu)
+        ind.set_secondary_activate_target(self.items["toggle"])  # middle-click starts or stops
+
+    def _build(self):
+        gtk, menu, group = self.gtk, self.gtk.Menu(), None
+
+        def add(key: str, item, signal: str = "", handler=None, *args):
+            self.items[key] = item
+            if handler:
+                item.connect(signal, handler, *args)
+            menu.append(item)
+            return item
+
+        def button(key: str, label: str, call, *args) -> None:
+            add(key, gtk.MenuItem(label=label), "activate", lambda *_: _background(call, *args))
+
+        add("headline", gtk.MenuItem(label="Starting…")).set_sensitive(False)
+        menu.append(gtk.SeparatorMenuItem())
+        button("toggle", "Start dictation", _ask, "toggle")
+        button("cancel", "Cancel recording", _ask, "cancel")
+        button("repaste", "Paste last dictation again", _ask, "repaste")
+        menu.append(gtk.SeparatorMenuItem())
+        for mode in MODES:
+            item = gtk.RadioMenuItem.new_with_label_from_widget(group, f"{mode.capitalize()} mode")
+            group = group or item
+            add(f"mode-{mode}", item, "toggled", self._mode_clicked, mode)
+        for key, (label, *_) in self.SWITCHES.items():
+            add(key, gtk.CheckMenuItem(label=label), "toggled", self._switch_clicked, key)
+        menu.append(gtk.SeparatorMenuItem())
+        button("history", "Open dictation history", lambda: HISTORY_FILE.exists() and _open(HISTORY_FILE))
+        button("glossary", "Edit project glossary", lambda: _open(glossary_path()))
+        button("lexicon", "Edit project lexicon", lambda: _open(lexicon_path()))
+        button("scan", "Draft lexicon from the project's code…", lambda: subprocess.Popen(
+            [str(REPO_DIR / "dictate.py"), "lexicon", "scan", "--gui"], start_new_session=True,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        button("restart", "Restart dictation service",
+               lambda: subprocess.run(["systemctl", "--user", "restart", APP]))
+        menu.append(gtk.SeparatorMenuItem())
+        add("quit", gtk.MenuItem(label="Hide tray icon"), "activate", lambda *_: gtk.main_quit())
+        menu.show_all()
+        return menu
+
+    def _mode_clicked(self, item, mode: str) -> None:
+        if not self.updating and item.get_active():
+            _background(_set, set_mode, mode, "Default mode: {}.")
+
+    def _switch_clicked(self, item, key: str) -> None:
+        if not self.updating:
+            _, write, on_text, off_text = self.SWITCHES[key]
+            _background(_set, write, "on" if item.get_active() else "off", on_text, off_text)
+
+    def refresh(self, st: dict | None) -> bool:
+        """Shows a status. Returns False, so GLib runs it once."""
+        now, items = view(st), self.items
+        self.updating = True
+        try:
+            items["headline"].set_label(now["headline"])
+            items["toggle"].set_label(now["toggle"])
+            for key, on in (("toggle", now["running"]), ("repaste", now["running"]), ("cancel", now["can_cancel"]),
+                            ("scan", now["can_scan"])):
+                items[key].set_sensitive(on)
+            items[f"mode-{now['defaults']['mode']}"].set_active(True)
+            for key in self.SWITCHES:
+                items[key].set_active(now["defaults"][key])
+            self.indicator.set_icon_full(now["icon"], now["headline"])
+            self.indicator.set_title(f"Claude Dictation: {now['headline']}")
+        finally:
+            self.updating = False
+        return False
+
+
 def run() -> int:
+    """Shows the tray icon until it is hidden."""
     import gi
     gi.require_version("Gtk", "3.0")
     gi.require_version("AyatanaAppIndicator3", "0.1")
-    from gi.repository import AyatanaAppIndicator3 as AI, GLib, Gtk
+    from gi.repository import AyatanaAppIndicator3, GLib, Gtk
 
-    icons = RUNTIME / "dictate-icons"
-    write_icons(icons)
-    ind = AI.Indicator.new(DESKTOP_ID, "dictate-off-clean", AI.IndicatorCategory.APPLICATION_STATUS)
-    ind.set_icon_theme_path(str(icons))
-    ind.set_status(AI.IndicatorStatus.ACTIVE)
-    ind.set_title("Claude Dictation")
+    tray = Tray(Gtk, AyatanaAppIndicator3)
 
-    menu = Gtk.Menu()
-    header = Gtk.MenuItem(label="Starting…")
-    header.set_sensitive(False)
-    toggle = Gtk.MenuItem(label="Start dictation")
-    cancel = Gtk.MenuItem(label="Cancel recording")
-    repaste = Gtk.MenuItem(label="Paste last dictation again")
-    mode_items: dict[str, Gtk.RadioMenuItem] = {}
-    group = None
-    for m in MODES:
-        item = Gtk.RadioMenuItem.new_with_label_from_widget(group, f"{m.capitalize()} mode")
-        group = group or item
-        mode_items[m] = item
-    preview_item = Gtk.CheckMenuItem(label="Show preview before pasting")
-    autostop_item = Gtk.CheckMenuItem(label="Stop automatically after a pause")
-    tech_item = Gtk.CheckMenuItem(label="Technical wording (use the project's terms)")
-    history_item = Gtk.MenuItem(label="Open dictation history")
-    glossary_item = Gtk.MenuItem(label="Edit project glossary")
-    lexicon_item = Gtk.MenuItem(label="Edit project lexicon")
-    scan_item = Gtk.MenuItem(label="Draft lexicon from the project's code…")
-    restart_item = Gtk.MenuItem(label="Restart dictation service")
-    quit_item = Gtk.MenuItem(label="Hide tray icon")
-    for w in (header, Gtk.SeparatorMenuItem(), toggle, cancel, repaste, Gtk.SeparatorMenuItem(),
-              *mode_items.values(), preview_item, autostop_item, tech_item, Gtk.SeparatorMenuItem(),
-              history_item, glossary_item, lexicon_item, scan_item, restart_item, Gtk.SeparatorMenuItem(), quit_item):
-        menu.append(w)
-    menu.show_all()
-    ind.set_menu(menu)
-    ind.set_secondary_activate_target(toggle)  # middle-click starts or stops
+    def watch() -> None:  # one request at a time, however long it takes
+        while True:
+            GLib.idle_add(tray.refresh, ipc.status())
+            time.sleep(0.5)
 
-    updating = False  # set while poll() changes widgets, so their signals don't echo back
-
-    def on_mode(item, m: str) -> None:
-        if not updating and item.get_active() and m != default_mode():
-            set_mode(m)
-            ipc.notice("setting", f"Default mode: {m}.")
-
-    def on_switch(item, read, write, on_text: str, off_text: str) -> None:
-        if not updating and item.get_active() != read():
-            on = write("on" if item.get_active() else "off")
-            ipc.notice("setting", on_text if on else off_text)
-
-    toggle.connect("activate", lambda *_: ipc.request({"cmd": "toggle"}))
-    cancel.connect("activate", lambda *_: ipc.request({"cmd": "cancel"}))
-    repaste.connect("activate", lambda *_: ipc.request({"cmd": "repaste"}))
-    for m, item in mode_items.items():
-        item.connect("toggled", on_mode, m)
-    preview_item.connect("toggled", on_switch, preview_enabled, set_preview,
-                         "Preview on: you review each dictation.", "Preview off: dictations paste directly.")
-    autostop_item.connect("toggled", on_switch, autostop_enabled, set_autostop,
-                          "Auto-stop on: recording ends after a pause.", "Auto-stop off: press the hotkey to stop.")
-    tech_item.connect("toggled", on_switch, tech_enabled, set_tech,
-                      "Technical wording on: plain descriptions become the project's terms.",
-                      "Technical wording off: your words are kept as you said them.")
-    lexicon_item.connect("activate", lambda *_: _open(lexicon_path()))
-    scan_item.connect("activate", lambda *_: subprocess.Popen(
-        [str(REPO_DIR / "dictate.py"), "lexicon", "scan", "--gui"], start_new_session=True,
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
-    history_item.connect("activate", lambda *_: HISTORY_FILE.exists() and _open(HISTORY_FILE))
-    glossary_item.connect("activate", lambda *_: _open(glossary_path()))
-    restart_item.connect("activate", lambda *_: subprocess.Popen(["systemctl", "--user", "restart", APP]))
-    quit_item.connect("activate", lambda *_: Gtk.main_quit())
-
-    def poll() -> bool:
-        nonlocal updating
-        st = ipc.status()
-        state = "off" if st is None else st["state"]
-        mode = st["mode"] if st else default_mode()
-        updating = True
-        try:
-            header.set_label(headline(st))
-            toggle.set_label("Stop and paste" if state == "recording" else "Start dictation")
-            toggle.set_sensitive(st is not None)
-            cancel.set_sensitive(state == "recording")
-            repaste.set_sensitive(st is not None)
-            ind.set_icon_full(f"dictate-{state}-{mode}", header.get_label())
-            ind.set_title(f"Claude Dictation: {header.get_label()}")
-            dm = default_mode()
-            if not mode_items[dm].get_active():
-                mode_items[dm].set_active(True)
-            scan_item.set_sensitive(resolve_project() is not None)
-            for item, read in ((preview_item, preview_enabled), (autostop_item, autostop_enabled),
-                               (tech_item, tech_enabled)):
-                if item.get_active() != read():
-                    item.set_active(read())
-        finally:
-            updating = False
-        return True
-
-    poll()
-    GLib.timeout_add(500, poll)
+    _background(watch)
     Gtk.main()
     return 0

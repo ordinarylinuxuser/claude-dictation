@@ -109,7 +109,7 @@ SCAN_MODEL = env("SCAN_MODEL", "claude-opus-5-5")               # drafts the lex
 SCAN_EFFORT = choice("SCAN_EFFORT", "high", *EFFORTS)
 
 # Delivery
-DELIVERY = choice("DELIVERY", "paste", "type", "clipboard", "print")
+DELIVERY = choice("DELIVERY", "paste", "type", "clipboard")
 PASTE_KEYS = choice("PASTE_KEYS", "auto", "ctrl+v", "ctrl+shift+v", "shift+insert")
 PASTE_KEYS_FALLBACK = choice("PASTE_KEYS_FALLBACK", "ctrl+shift+v", "ctrl+v", "shift+insert")  # auto without kdotool
 RICH_PASTE = env("RICH_PASTE", "1") == "1"             # also offer text/html: real lists and bold in editors

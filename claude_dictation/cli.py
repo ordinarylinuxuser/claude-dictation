@@ -11,11 +11,11 @@
   dictate doctor [--mic]                     check the installation (--mic: test the level)
   dictate serve | tray                       the background service / the tray icon
   dictate hook                               Claude Code hook: remember the current project
-  dictate context [-p DIR]                   show the project context sent to Haiku
+  dictate context [-p DIR]                   show the project context sent to Claude
   dictate clean [TEXT] [-p DIR] [-m MODE]    test the cleanup step on text (or stdin)
   dictate file X.wav [-p DIR] [-m MODE]      test transcription + cleanup on a 16 kHz WAV
 
-Modes: clean (tidy prose), structure (at-a-glance layout), raw (no Haiku).
+Modes: clean (tidy prose), structure (at-a-glance layout), raw (as heard, not sent to Claude).
 Technical wording works with clean and structure mode; its terms come from .claude/dictation-lexicon.md.
 Settings: DICTATE_* variables in ~/.config/dictate/env (see claude_dictation/config.py).
 """
