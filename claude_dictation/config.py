@@ -159,7 +159,7 @@ def _read(name: str) -> str | None:
 
 
 def _write(name: str, value: str) -> None:
-    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    private_dir(STATE_DIR)
     (STATE_DIR / name).write_text(value + "\n")
 
 

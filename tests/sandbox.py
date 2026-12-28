@@ -28,7 +28,7 @@ sys.path.insert(0, str(REPO))
 class Programs:
     """A folder of stand-in programs that is the whole PATH, apart from a few basic tools."""
 
-    BASIC = ("bash", "sh", "cat", "timeout", "env", "sleep")
+    BASIC = ("bash", "sh", "cat", "timeout", "env", "sleep", "sed")
 
     def __init__(self, **scripts: str) -> None:
         self.dir = Path(tempfile.mkdtemp(dir=ROOT))

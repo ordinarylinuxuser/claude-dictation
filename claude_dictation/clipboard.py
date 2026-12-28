@@ -83,8 +83,9 @@ def set_clipboard(text: str) -> None:
                 return
             time.sleep(0.05)
         log("wl-copy-multi did not take the clipboard; falling back to wl-copy")
-    subprocess.run(["wl-copy"], input=text.encode(), stdout=subprocess.DEVNULL,
-                   stderr=subprocess.DEVNULL, check=True)
+    if subprocess.run(["wl-copy"], input=text.encode(), stdout=subprocess.DEVNULL,
+                      stderr=subprocess.DEVNULL).returncode:
+        raise RuntimeError("The clipboard could not be set")
 
 
 def get_clipboard() -> bytes | None:

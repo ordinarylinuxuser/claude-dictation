@@ -49,6 +49,10 @@ def deliver(text: str, how: str, notify: Notifier, target: str | None = None) ->
     if how == "print":
         print(text)
         return "printed"
+    if how == "clipboard":
+        clipboard.set_clipboard(text)
+        notify("copied", "It's on the clipboard. Paste it where you like.")
+        return "copied"
     time.sleep(0.25)  # let focus settle after a preview dialog closes
     current = windows.active_window()
     return_to = None
