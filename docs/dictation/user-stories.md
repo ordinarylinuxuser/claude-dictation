@@ -312,11 +312,9 @@ Where the code falls short of a line above, checked on 2026-12-28 by running its
 
 | Line | What happens today |
 | --- | --- |
-| DIC-01.6 | Read only: with `pw-record` missing, the shortcut does nothing I can see. The error goes to the command's output. |
 | DIC-06.7 | With the preview off, only filler gives "Cancelled: Discarded in the preview". |
 | DIC-12.4 | When pasting fails, the dictation is not written to the history. |
 | DIC-13.5 | Read only: without `kdialog`, the text is pasted with no preview. |
 | DIC-16.3 | After a restart, a dictation discarded in the preview is what gets pasted. |
 | DIC-20.2 | The history file is readable by every user (mode 644). Here the home folder's own mode, 700, keeps others out. |
-| DIC-05.2 | A recording is left behind when the service stops while it is worked on. |
 | DIC-24.4 | Read only: with no terminal to ask in, `--purge` deletes without asking. |

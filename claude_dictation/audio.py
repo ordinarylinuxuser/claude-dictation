@@ -70,6 +70,11 @@ class Recorder:
     def seconds(self) -> float:
         return time.monotonic() - self.started
 
+    @property
+    def ended_early(self) -> bool:
+        """pw-record gave up by itself, so there is nothing to work on."""
+        return self.proc is not None and self.proc.poll() is not None
+
     def stop(self) -> float:
         """Stops recording and returns its length in seconds."""
         self._done.set()
