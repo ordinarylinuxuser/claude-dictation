@@ -133,6 +133,17 @@ def in_use() -> dict[str, object]:
         "KEEP_AUDIO")}
 
 
+def private_dir(path: Path) -> Path:
+    """Makes a folder only you can open. Refuses one that someone else made, as they could under /tmp."""
+    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    st = path.stat()
+    if st.st_uid != os.getuid():
+        raise PermissionError(f"{path} belongs to another user")
+    if st.st_mode & 0o077:
+        path.chmod(0o700)
+    return path
+
+
 def log(msg: str) -> None:
     print(f"[{time.strftime('%H:%M:%S')}] {msg}", file=sys.stderr, flush=True)
 

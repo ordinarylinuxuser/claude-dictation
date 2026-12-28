@@ -6,7 +6,7 @@ The order every area's stories are built in, chunk by chunk. How it is made, and
 
 | Area | Stories | Frames | Architecture | Build |
 | --- | --- | --- | --- | --- |
-| [dictation](build-order/dictation.md) | Done 2026-12-28 | Done 2026-12-28: none needed, by D-DS-001 | Done 2026-12-28 | In progress 2026-12-28: CH-01 done; next CH-02 |
+| [dictation](build-order/dictation.md) | Done 2026-12-28 | Done 2026-12-28: none needed, by D-DS-001 | Done 2026-12-28 | In progress 2026-12-28: CH-02 done; next CH-03 |
 
 ## Chunks
 
@@ -22,7 +22,6 @@ None.
 
 | Chunk | Title | Who | Area | Stories | Status |
 | --- | --- | --- | --- | --- | --- |
-| CH-02 | Speak, stop, and cancel | developer | dictation | DIC-01, DIC-02, DIC-03, DIC-04, DIC-05 | Not started |
 | CH-03 | Never lose or mix up words | developer | dictation | DIC-12, DIC-13, DIC-16, DIC-20 | Not started |
 | CH-04 | The right words | developer | dictation | DIC-06, DIC-07, DIC-08, DIC-09, DIC-10, DIC-11 | Not started |
 | CH-05 | Paste it, and show it | developer | dictation | DIC-14, DIC-15, DIC-17, DIC-18 | Not started |

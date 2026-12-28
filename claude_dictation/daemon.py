@@ -24,12 +24,13 @@ from .audio import Recorder, peak_level
 from .cleanup import Cleaner
 from .config import (APP, DELIVERY, KEEP_AUDIO, MAX_SECONDS, RUNTIME, SILENT_PEAK, SOCK,
                      SETTING_PROBLEMS, WHISPER_MODEL, autostop_enabled, default_mode, in_use, log, preview_enabled,
-                     tech_enabled)
+                     private_dir, tech_enabled)
 from .deliver import deliver
 from .notify import Notifier, describe
 from .project import lexicon_files, project_context, resolve_project
 from .transcribe import Transcriber
 
+SHORTEST = 0.4  # seconds; less than this was a slip of the finger
 STAGE_TEXT = {"transcribing": "transcribing", "cleaning": "tidying up", "reviewing": "waiting for your review",
               "delivering": "pasting"}
 
@@ -81,19 +82,25 @@ class Daemon:
     def start(self, mode: str, project: str | None, show_preview: bool | None, tech: bool | None = None) -> str:
         if self.recording:
             return "already recording"
-        RUNTIME.mkdir(parents=True, exist_ok=True)
+        private_dir(RUNTIME)
         job_id = next(self._ids)
         autostop = autostop_enabled()
         wav = RUNTIME / f"{APP}-{int(time.time() * 1000)}-{job_id}.wav"
         on_pause = (lambda: self.handle({"cmd": "stop", "job": job_id, "auto": True})) if autostop else None
         job = Job(job_id, mode, project, preview_enabled() if show_preview is None else show_preview,
                   autostop, tech_enabled() if tech is None else tech, wav, Recorder(wav, on_pause))
-        job.recorder.start()
+        try:
+            job.recorder.start()
+        except OSError as e:
+            job.notify("error", "Can't record: pw-record isn't installed. Install the pipewire package."
+                       if isinstance(e, FileNotFoundError) else f"Can't record: {e}")
+            return "cannot record"
         self.recording = job
         timer = threading.Timer(MAX_SECONDS, lambda: self.handle({"cmd": "stop", "job": job_id}))
         timer.daemon = True
         timer.start()
-        self.clean.warm()  # opens the API connection while you talk
+        if mode != "raw":
+            self.clean.warm()  # opens the API connection while you talk
         proj = resolve_project(project)
         line = describe(mode, job.show_preview, proj, autostop, job.tech, bool(lexicon_files(proj)))
         if self.pending:
@@ -108,8 +115,13 @@ class Daemon:
         self.recording = None
         # The window focused now is where you want the text (with auto-stop: where you were dictating).
         job.target_window = windows.active_window()
+        ended_early = job.recorder.ended_early
         job.duration = job.recorder.stop()
-        if job.duration < 0.4:
+        if ended_early:
+            job.notify("error", "The recording stopped by itself. Check the microphone with: dictate doctor --mic")
+            self._discard(job)
+            return "cannot record"
+        if job.duration < SHORTEST:
             job.notify("too-short", "Hold the recording a little longer.")
             self._discard(job)
             return "too short"
@@ -130,6 +142,12 @@ class Daemon:
     def _discard(self, job: Job) -> None:
         if not KEEP_AUDIO:
             job.wav.unlink(missing_ok=True)
+
+    def sweep(self) -> None:
+        """Deletes recordings a stopped service left behind."""
+        if not KEEP_AUDIO:
+            for wav in RUNTIME.glob(f"{APP}-*.wav"):
+                wav.unlink(missing_ok=True)
 
     # ----------------------------------------------------------- processing
 
@@ -256,7 +274,8 @@ class Daemon:
             return f"unknown command {cmd!r}"
 
     def serve(self) -> None:
-        RUNTIME.mkdir(parents=True, exist_ok=True)
+        private_dir(RUNTIME)
+        self.sweep()
         SOCK.unlink(missing_ok=True)
         srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         srv.bind(str(SOCK))
@@ -265,7 +284,7 @@ class Daemon:
         log(f"listening on {SOCK}")
         for problem in SETTING_PROBLEMS:
             log(problem)
-        signal.signal(signal.SIGTERM, lambda *_: (SOCK.unlink(missing_ok=True), sys.exit(0)))
+        signal.signal(signal.SIGTERM, lambda *_: (SOCK.unlink(missing_ok=True), self.sweep(), sys.exit(0)))
         while True:
             conn, _ = srv.accept()
             with conn:
