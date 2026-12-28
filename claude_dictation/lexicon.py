@@ -2,7 +2,8 @@
 
 The digest holds what a newcomer would skim to learn a codebase's vocabulary: the file list, the
 README and CLAUDE.md, the manifests, and each source file's leading comment and top-level names.
-Nothing else is read, so .env files, keys and data files never leave the machine.
+Nothing else is read, so .env files, keys and data files never leave the machine. Nor does a link out of
+the project, or the value of a password in a manifest.
 """
 from __future__ import annotations
 
@@ -24,6 +25,8 @@ MANIFESTS = ("package.json", "pyproject.toml", "setup.cfg", "requirements.txt", 
              "docker-compose.yml", "docker-compose.yaml", "compose.yaml", "Dockerfile", "CMakeLists.txt",
              "meson.build", "mix.exs", "pubspec.yaml", "Package.swift", "deno.json", "turbo.json", "nx.json")
 NEVER_READ = re.compile(r"(^|/)(\.env[^/]*|.*\.(pem|key|p12|pfx|crt|sqlite3?|db)|.*(secret|credential|token).*)$", re.I)
+# A manifest such as docker-compose.yml may hold a password itself: its value is left out.
+_SECRET_VALUE = re.compile(r"(?im)^(.*?(?:passw(?:or)?d|secret|token|api_?key|credential)[\w\"']*\s*[:=]\s*)\S.*$")
 
 _PY = re.compile(r"^(?:async\s+)?def\s+(\w+)|^class\s+(\w+)", re.M)
 _JS = re.compile(r"^export\s+(?:default\s+)?(?:async\s+)?(?:function\*?|class|const|let|interface|type|enum)\s+(\w+)"
@@ -62,8 +65,12 @@ def list_files(root: Path, limit: int = 4000) -> list[str]:
     return files[:limit]
 
 
-def _head(path: Path, limit: int) -> str:
+def _head(root: Path, rel: str, limit: int) -> str:
+    """The start of a project file, or nothing for a binary one or a link that leads out of the project."""
     try:
+        path = (root / rel).resolve()
+        if not path.is_relative_to(root.resolve()) or NEVER_READ.search(str(path.relative_to(root.resolve()))):
+            return ""
         with path.open("rb") as f:
             data = f.read(limit + 1)
     except OSError:
@@ -102,7 +109,7 @@ def outline(root: Path, files: list[str], budget: int) -> str:
             continue
         if re.search(r"\.min\.|_pb2\.py$|\.pb\.go$|\.d\.ts$|(^|/)(migrations|fixtures|testdata)/", rel):
             continue
-        text = _head(root / rel, 65536)
+        text = _head(root, rel, 65536)
         if not text:
             continue
         names: list[str] = []
@@ -129,12 +136,12 @@ def digest(root: Path, existing: str | None = None) -> str:
     present = set(files)
     for rel in DOCS:
         if rel in present or (root / rel).is_file():
-            parts.append(f'<document path="{rel}">\n{_head(root / rel, 14000 if "README" in rel else 10000)}\n</document>')
+            parts.append(f'<document path="{rel}">\n{_head(root, rel, 14000 if "README" in rel else 10000)}\n</document>')
     for rel in [f for f in files if Path(f).name in MANIFESTS and f.count("/") <= 1][:12]:
-        parts.append(f'<manifest path="{rel}">\n{_head(root / rel, 4000)}\n</manifest>')
+        parts.append(f'<manifest path="{rel}">\n{_SECRET_VALUE.sub(r"\1[left out]", _head(root, rel, 4000))}\n</manifest>')
     glossary = root / ".claude" / "dictation.md"
     if glossary.is_file():
-        parts.append(f"<dictation_glossary>\n{_head(glossary, 6000)}\n</dictation_glossary>")
+        parts.append(f"<dictation_glossary>\n{_head(root, ".claude/dictation.md", 6000)}\n</dictation_glossary>")
     used = sum(len(p) for p in parts)
     parts.append(f"<source_outline>\n{outline(root, files, max(20000, 160000 - used))}\n</source_outline>")
     if existing:

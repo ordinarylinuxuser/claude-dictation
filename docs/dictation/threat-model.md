@@ -27,7 +27,7 @@ A program already running as the user can do all that dictation can, so it is no
 | Boundary | What crosses | What must hold | Rules |
 | --- | --- | --- | --- |
 | This computer to Anthropic | Words, and the project's context | No audio. Only what `dictate context` shows, over TLS. Nothing in raw mode. | SEC-NET, SEC-MIN, SEC-CLAIM |
-| The project's files to the lexicon scan | Names, comments, and documents | No secret files, and nothing outside the project | SEC-PATH, SEC-MIN |
+| The project's files to the lexicon scan | Names, comments, and documents | No secret files, no password's value from a manifest, and nothing outside the project | SEC-PATH, SEC-MIN |
 | Claude's answer to the window | Text | It is never sent for the user, and holds no control characters | SEC-INJECT |
 | A command to the service | One JSON request | Only the user can open the socket | SEC-PARSE |
 | Our files on disk | Key, history, audio | Only the user can read them | SEC-SECRET, SEC-STORE |

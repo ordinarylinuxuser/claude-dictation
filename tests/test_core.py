@@ -18,7 +18,7 @@ from claude_dictation.notify import describe  # noqa: E402
 
 
 class MarkdownToHtml(unittest.TestCase):
-    def test_paragraphs_lists_and_inline(self):
+    def test_paragraphs_lists_and_inline(self):  # DIC-15.1
         md = ("Lead with `code` & <tags>.\n\n1. First\n2. Second\n\n"
               "- **Name.** Text\n  - Sub one\n  - Sub two\n- **Other.** More\n\nClosing.")
         self.assertEqual(clipboard.md_to_html(md),
@@ -33,14 +33,14 @@ class MarkdownToHtml(unittest.TestCase):
 
 
 class StructureLayout(unittest.TestCase):
-    def test_full(self):
+    def test_full(self):  # DIC-07.2
         data = {"lead": "Two things.", "steps": ["Do A", " "], "closing": "Thoughts?",
                 "points": [{"name": "Kit update.", "text": "Bump it.", "details": ["Read logs", ""]},
                            {"name": "", "text": "", "details": []}]}
         self.assertEqual(cleanup.render_structure(data),
                          "Two things.\n\n1. Do A\n\n- **Kit update.** Bump it.\n  - Read logs\n\nThoughts?")
 
-    def test_lead_only(self):
+    def test_lead_only(self):  # DIC-07.3
         self.assertEqual(cleanup.render_structure({"lead": "Fix it.", "steps": [], "points": [], "closing": ""}),
                          "Fix it.")
 
@@ -127,30 +127,30 @@ class Pauses(unittest.TestCase):
     def frames(self, det, levels):
         return [det.feed(x) for x in levels]
 
-    def test_stops_after_pause_following_speech(self):
+    def test_stops_after_pause_following_speech(self):  # DIC-02.1
         det = PauseDetector(pause_seconds=0.5, speech_level=0.01)
         n = round(0.5 / FRAME_SECONDS)
         out = self.frames(det, [0.001] * 10 + [0.05] * 5 + [0.002] * n)
         self.assertFalse(any(out[:-1]))
         self.assertTrue(out[-1])
 
-    def test_silence_alone_never_stops(self):
+    def test_silence_alone_never_stops(self):  # DIC-02.2
         det = PauseDetector(pause_seconds=0.3, speech_level=0.01)
         self.assertFalse(any(self.frames(det, [0.0] * 100)))
 
-    def test_noisy_room_raises_the_threshold(self):
+    def test_noisy_room_raises_the_threshold(self):  # DIC-02.4
         det = PauseDetector(pause_seconds=0.3, speech_level=0.01)
         # background at 0.02 would count as speech with a fixed threshold; 4x the noise floor doesn't
         self.assertFalse(any(self.frames(det, [0.02] * 50)))
         self.assertFalse(det.heard_speech)
 
-    def test_short_breath_doesnt_stop(self):
+    def test_short_breath_doesnt_stop(self):  # DIC-02.3
         det = PauseDetector(pause_seconds=1.0, speech_level=0.01)
         self.assertFalse(any(self.frames(det, [0.05] * 5 + [0.001] * 5 + [0.05] * 5 + [0.001] * 5)))
 
 
 class PasteKeys(unittest.TestCase):
-    def test_by_window_class(self):
+    def test_by_window_class(self):  # DIC-15.3
         self.assertTrue(windows.is_terminal("org.kde.konsole"))
         self.assertFalse(windows.is_terminal("com.anthropic.claude"))
         if deliver.PASTE_KEYS == "auto":
@@ -169,7 +169,7 @@ class Describe(unittest.TestCase):
 
 
 class Settings(unittest.TestCase):
-    def test_switches_persist(self):
+    def test_switches_persist(self):  # DIC-02.5, DIC-07.5, DIC-13.4
         with tempfile.TemporaryDirectory() as d:
             os.environ["XDG_STATE_HOME"] = d
             try:
