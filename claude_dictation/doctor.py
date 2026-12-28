@@ -5,7 +5,7 @@ import shutil
 import subprocess
 import wave
 
-from . import ipc, windows
+from . import config, ipc, windows
 from .audio import peak_level
 from .cleanup import api_key
 from .clipboard import clip_helper
@@ -35,11 +35,22 @@ def run(mic: bool) -> int:
     check(ok, "Python environment with anthropic and faster-whisper", str(REPO_DIR / "install.sh"))
     check(api_key() is not None, "Anthropic API key configured",
           f"install -Dm600 /dev/stdin {CONFIG_DIR / 'anthropic_key'}  (paste the key, Enter, Ctrl+D)")
+    key_file = CONFIG_DIR / "anthropic_key"
+    if key_file.is_file():
+        check(not key_file.stat().st_mode & 0o077, "only you can read the API key file", f"chmod 600 {key_file}")
+    for problem in config.SETTING_PROBLEMS:
+        check(False, problem, f"edit {CONFIG_DIR / 'env'}")
     for unit, optional in ((APP, False), ("dictate-tray", True), ("ydotool", False)):
         active = subprocess.run(["systemctl", "--user", "is-active", unit], capture_output=True,
                                 text=True).stdout.strip() == "active"
         check(active, f"service {unit} running", f"systemctl --user enable --now {unit}", optional=optional)
-    check(ipc.status() is not None, "dictation service answers", f"journalctl --user -u {APP}")
+    status = ipc.status()
+    check(status is not None, "dictation service answers", f"journalctl --user -u {APP}")
+    used = (status or {}).get("settings")
+    if used is not None:
+        old = [name for name, value in config.in_use().items() if used.get(name) != value]
+        check(not old, "the service uses your current settings" if not old else
+              f"the service still uses older settings ({', '.join(old)})", f"systemctl --user restart {APP}")
     try:
         settings = (HOME / ".claude/settings.json").read_text()
     except OSError:

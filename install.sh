@@ -90,17 +90,35 @@ step "Configuration ($CONFIG)"
 run mkdir -p "$CONFIG"
 if [[ ! -e "$CONFIG/env" ]]; then
   write_file "$CONFIG/env" 600 <<'EOF'
-# Claude Dictation settings (DICTATE_*). Uncomment to change; then: systemctl --user restart dictate
-#DICTATE_WHISPER_MODEL=small.en        # large-v3-turbo: more accurate, ~3x slower
-#DICTATE_NOTIFY=all                    # all | results (the tray shows progress) | errors | none
-#DICTATE_STRUCTURE_MODEL=claude-sonnet-5-5  # structure mode; claude-haiku-5-5 is cheaper but repeats and adds more
-#DICTATE_STRUCTURE_EFFORT=high         # low..max; off: no reasoning, fastest, may drop details
-#DICTATE_PASTE_KEYS=auto               # auto | ctrl+v | ctrl+shift+v
+# Claude Dictation settings (DICTATE_*). Take the # off a setting to change it; then: systemctl --user restart dictate
+
+# The speech model. large-v3-turbo: more accurate, about 3x slower.
+#DICTATE_WHISPER_MODEL=small.en
+
+# Notifications: all, results (the tray shows progress), errors, or none.
+#DICTATE_NOTIFY=all
+
+# Structure mode's model. claude-haiku-5-5 is cheaper, but repeats and adds more.
+#DICTATE_STRUCTURE_MODEL=claude-sonnet-5-5
+
+# How long it thinks: low, medium, high, xhigh, max, or off (fastest, may drop details).
+#DICTATE_STRUCTURE_EFFORT=high
+
+# The paste key: auto, ctrl+v, or ctrl+shift+v. The second is what auto uses without kdotool.
+#DICTATE_PASTE_KEYS=auto
 #DICTATE_PASTE_KEYS_FALLBACK=ctrl+shift+v
-#DICTATE_RICH_PASTE=1                  # 0: plain-text clipboard only
+
+# 0: put plain text only on the clipboard.
+#DICTATE_RICH_PASTE=1
+
+# The longest recording, in seconds.
 #DICTATE_MAX_SECONDS=180
-#DICTATE_AUTOSTOP_SECONDS=1.5          # pause that ends a recording (switch: dictate autostop on|off)
-#DICTATE_FOCUS=restore                 # restore | warn | off: if you switched windows before the paste
+
+# The pause that ends a recording, in seconds. Switch it with: dictate autostop on|off
+#DICTATE_AUTOSTOP_SECONDS=1.5
+
+# If you changed windows before the paste: restore (go back to paste), warn (clipboard only), or off.
+#DICTATE_FOCUS=restore
 EOF
 else
   note "Keeping existing $CONFIG/env"

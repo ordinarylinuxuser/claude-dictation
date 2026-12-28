@@ -8,7 +8,7 @@ import sys
 import time
 from pathlib import Path
 
-from .config import CONFIG_DIR, LEXICON_FILES, PROJECT_FILE, PROJECT_MAX_AGE_H, REPO_DIR, STATE_DIR
+from .config import CONFIG_DIR, LEXICON_FILES, PROJECT_FILE, PROJECT_MAX_AGE_H, REPO_DIR, STATE_DIR, env
 
 
 def read_head(path: Path, limit: int) -> str:
@@ -17,8 +17,8 @@ def read_head(path: Path, limit: int) -> str:
 
 
 def resolve_project(explicit: str | None = None) -> Path | None:
-    """--project, then $DICTATE_PROJECT, then the project the Claude Code hook last recorded."""
-    for cand in (explicit, os.environ.get("DICTATE_PROJECT")):
+    """--project, then DICTATE_PROJECT, then the project the Claude Code hook last recorded."""
+    for cand in (explicit, env("PROJECT", "")):
         if cand:
             return Path(cand).expanduser().resolve()
     try:

@@ -9,7 +9,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import sandbox  # noqa: E402, F401  (keeps the tests away from your settings)
 
 from claude_dictation import clipboard, cleanup, deliver, lexicon, project, windows  # noqa: E402
 from claude_dictation.audio import FRAME_SECONDS, PauseDetector  # noqa: E402

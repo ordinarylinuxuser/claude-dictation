@@ -5,8 +5,7 @@ After=pipewire.service graphical-session.target
 PartOf=graphical-session.target
 
 [Service]
-# Holds DICTATE_* settings, e.g. DICTATE_WHISPER_MODEL=large-v3-turbo
-EnvironmentFile=-%h/.config/dictate/env
+# DICTATE_* settings are in ~/.config/dictate/env, which the program reads itself.
 ExecStart=%h/.local/share/dictate/venv/bin/python -I @REPO@/dictate.py serve
 Restart=on-failure
 RestartSec=2

@@ -1,0 +1,117 @@
+"""The settings file, and `dictate doctor`."""
+import os
+import subprocess
+import sys
+import unittest
+import wave
+from unittest import mock
+
+import sandbox
+from claude_dictation import cleanup, config, doctor, ipc
+from claude_dictation.audio import RATE
+
+
+def fresh(code: str, settings: str = "", **variables: str) -> str:
+    """Runs code in a new program, as the service or a command would start, with this settings file."""
+    config.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    (config.CONFIG_DIR / "env").write_text(settings)
+    try:
+        r = subprocess.run([sys.executable, "-c", f"from claude_dictation import config; {code}"], cwd=sandbox.REPO,
+                           env={**os.environ, **variables}, capture_output=True, text=True, check=True)
+        return r.stdout.strip()
+    finally:
+        (config.CONFIG_DIR / "env").unlink()
+
+
+class SettingsFile(unittest.TestCase):
+    def test_values(self):  # DIC-23.3, DIC-02.1, DIC-05.3
+        for line, code, want, why in (
+            ("DICTATE_SOURCE=vm_mic", "config.SOURCE", "vm_mic", "a command reads the file"),
+            ('DICTATE_SOURCE="vm_mic"', "config.SOURCE", "vm_mic", "quotes, as systemd allows"),
+            ("DICTATE_WHISPER_MODEL=large-v3-turbo", "config.WHISPER_MODEL", "large-v3-turbo", "another speech model"),
+            ("DICTATE_AUTOSTOP_SECONDS=3   # pause", "config.AUTOSTOP_SECONDS", "3.0", "a note after the value"),
+            ("DICTATE_LANGUAGE=   # detect", "repr(config.LANGUAGE)", "''", "an empty value with a note"),
+            ("#DICTATE_SOURCE=x", "repr(config.SOURCE)", "''", "a line that is off"),
+            ("DICTATE_MAX_SECONDS=abc", "config.MAX_SECONDS, len(config.SETTING_PROBLEMS)", "180 1", "not a number"),
+            ("DICTATE_BEAM=nan", "config.WHISPER_BEAM", "1", "not a usable number"),
+            ("DICTATE_FOCUS=maybe", "config.FOCUS, len(config.SETTING_PROBLEMS)", "restore 1", "not a choice"),
+        ):
+            with self.subTest(why):
+                self.assertEqual(fresh(f"print({code})", line + "\n"), want)
+
+    def test_a_variable_for_one_command_wins(self):
+        self.assertEqual(fresh("print(config.NOTIFY_LEVEL)", "DICTATE_NOTIFY=errors\n", DICTATE_NOTIFY="none"), "none")
+
+    def test_every_setting_the_installer_offers_can_be_turned_on(self):  # DIC-02.1, DIC-05.3
+        script = (sandbox.REPO / "install.sh").read_text()
+        offered = [line[1:] for line in script.splitlines() if line.startswith("#DICTATE_") and "=" in line]
+        self.assertGreater(len(offered), 5)
+        self.assertEqual(fresh("print(config.SETTING_PROBLEMS, config.AUTOSTOP_SECONDS)", "\n".join(offered)), "[] 1.5")
+
+
+class ApiKey(unittest.TestCase):
+    def test_a_new_key_counts_at_once(self):  # DIC-22.4
+        key = config.CONFIG_DIR / "anthropic_key"
+        config.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+        self.addCleanup(key.unlink)
+        for value in ("first", "second"):
+            key.write_text(value + "\n")
+            self.assertEqual(cleanup.api_key(), value)
+
+
+class Doctor(unittest.TestCase):
+    ALL = {name: "" for name in ("wl_copy", "wl_paste", "notify_send", "kdialog", "ydotool", "kdotool")}
+
+    def run_doctor(self, mic=False, status=None, record="", **changes):
+        """record: what pw-record does with the file, its last argument."""
+        programs = {**self.ALL, "systemctl": "echo active", "pw_record": record, **changes}
+        with sandbox.Programs(**{k: v for k, v in programs.items() if v is not None}) as p, \
+                mock.patch.object(ipc, "status", lambda: status):
+            return (*sandbox.output(doctor.run, mic), p)
+
+    def test_says_what_is_wrong_and_how_to_fix_it(self):  # DIC-23.1
+        code, text, _ = self.run_doctor(kdialog=None, systemctl="echo inactive")
+        self.assertEqual(code, 1)
+        for line in ("[ERR] kdialog installed\n        fix: sudo pacman -S --needed kdialog", "[ok ] ydotool installed",
+                     "[ERR] service dictate running\n        fix: systemctl --user enable --now dictate",
+                     "[ERR] Anthropic API key configured", "[ERR] dictation service answers"):
+            self.assertIn(line, text)
+
+    def test_what_is_optional_is_no_problem(self):  # DIC-23.2
+        problems = [self.run_doctor(kdotool=tool)[1].splitlines()[-1] for tool in ("", None)]
+        self.assertEqual(*problems)
+        self.assertIn("[ - ] kdotool installed", self.run_doctor(kdotool=None)[1])
+
+    def test_a_service_with_older_settings_is_named(self):  # DIC-23.3
+        now = config.in_use()
+        self.assertIn("[ok ] the service uses your current settings", self.run_doctor(status={"settings": now})[1])
+        self.assertIn("still uses older settings (SOURCE)",
+                      self.run_doctor(status={"settings": {**now, "SOURCE": "old"}})[1])
+
+    def test_never_shows_the_key_and_names_a_file_others_can_read(self):  # DIC-23.4, DIC-22.2
+        key = config.CONFIG_DIR / "anthropic_key"
+        config.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+        key.write_text("sk-very-secret")
+        self.addCleanup(key.unlink)
+        for mode, mark in ((0o600, "[ok ]"), (0o644, "[ERR]")):
+            key.chmod(mode)
+            text = self.run_doctor()[1]
+            self.assertIn(f"{mark} only you can read the API key file", text)
+            self.assertNotIn("sk-very-secret", text)
+            self.assertEqual(key.stat().st_mode & 0o777, mode)  # it changes nothing
+
+    def test_microphone_level(self):  # DIC-19.3
+        for level, want in ((0, "pure silence"), (100, "very quiet"), (9000, "[ok ] microphone level")):
+            with self.subTest(want):
+                wav = sandbox.ROOT / f"level-{level}.wav"
+                with wave.open(str(wav), "wb") as w:
+                    w.setparams((1, 2, RATE, 0, "NONE", ""))
+                    w.writeframes(level.to_bytes(2, "little") * RATE)
+                with mock.patch.object(doctor, "SOURCE", "vm_mic"):
+                    _, text, programs = self.run_doctor(mic=True, record=f'cat "{wav}" >"${{@: -1}}"')
+                self.assertIn(want, text)
+                self.assertIn("--target vm_mic", programs.calls("pw-record")[0])
+
+
+if __name__ == "__main__":
+    unittest.main()

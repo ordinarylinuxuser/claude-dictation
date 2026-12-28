@@ -6,7 +6,6 @@ After=graphical-session.target dictate.service
 PartOf=graphical-session.target
 
 [Service]
-EnvironmentFile=-%h/.config/dictate/env
 ExecStart=/usr/bin/python3 -I @REPO@/dictate.py tray
 # "Hide tray icon" exits cleanly and stays hidden until the next login.
 Restart=on-failure
