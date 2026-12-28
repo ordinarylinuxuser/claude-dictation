@@ -71,8 +71,10 @@ The code review's ledger, `log/review/`, is on the owner's computer only: it lis
 | --- | --- |
 | [dictation/user-stories.md](dictation/user-stories.md) | The dictation area's stories. |
 | [dictation/user-flows.md](dictation/user-flows.md) | The dictation area's flows. |
-| [dictation/threat-model.md](dictation/threat-model.md) | What is protected, who could attack it, and where trust changes. Drafted at the first area's Step 3. |
-| [dictation/hot-paths.md](dictation/hot-paths.md) | Where the product spends its time, how large its data gets, and each hot path's budget. Drafted at the first area's Step 3. |
+| [dictation/architecture.md](dictation/architecture.md) | How dictation is built: its three programs, one dictation from key to paste, and its settings. |
+| [dictation/data-model.md](dictation/data-model.md) | The files dictation keeps, who can read them, and what removes them. |
+| [dictation/threat-model.md](dictation/threat-model.md) | What is protected, who could attack it, and where trust changes. |
+| [dictation/hot-paths.md](dictation/hot-paths.md) | Where the product spends its time, how large its data gets, and each hot path's budget. |
 
 ## Adding something
 

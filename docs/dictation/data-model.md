@@ -1,0 +1,52 @@
+# Dictation: data model
+
+What dictation keeps, how it is shaped, and what removes it. There is no database: it stores small files, and only our own code reads them.
+
+## At a glance
+
+- **Store.** Plain files, in the places Linux keeps settings, state, and running programs' files.
+- **Largest.** The history, at about 2 KB a dictation.
+- **Who reads it.** The service, the tray, and the commands. The user reads the history and the glossaries.
+- **Sensitive.** The API key, the history, and the audio while it is worked on. Only the user can read them.
+- **Deleting.** The uninstaller keeps the settings, key, and history, and deletes them with `--purge`.
+
+## Files
+
+| File | What it holds | Kept |
+| --- | --- | --- |
+| `~/.config/dictate/env` | `DICTATE_*` settings, one a line | Until `--purge` |
+| `~/.config/dictate/anthropic_key` | The API key | Until `--purge` |
+| `~/.config/dictate/glossary.md`, `lexicon.md` | Personal names and terms | Until `--purge` |
+| `~/.config/dictate/system-prompt.md` | A replacement for the tidying prompt, if the user made one | Until `--purge` |
+| `~/.local/state/dictate/history.jsonl` | One dictation a line | Until `--purge`; how long is Q-003 |
+| `~/.local/state/dictate/current-project.json` | The folder and session last used in Claude Code, and when | Replaced with each prompt |
+| `~/.local/state/dictate/mode`, `preview`, `autostop`, `tech` | One switch each | Until `--purge` |
+| `$XDG_RUNTIME_DIR/dictate.sock` | The service's socket | While the service runs |
+| `$XDG_RUNTIME_DIR/dictate-*.wav` | One recording | Until its dictation is done, or the service starts again |
+| `<project>/.claude/dictation.md`, `dictation-lexicon.md` | A project's names and terms | The project's own |
+
+## A history line
+
+| Field | What it is |
+| --- | --- |
+| `ts`, `project`, `mode`, `tech` | When, where, and how it was dictated |
+| `raw` | The words as heard |
+| `cleaned` | The tidied text, or null when tidying failed |
+| `final` | What the user accepted, or null when they discarded it or it failed first |
+| `warning`, `error` | What was said to the user, or null |
+| `delivery` | `pasted`, `copied`, `printed`, or null |
+| `audio_s`, `stt_s`, `cleanup_s`, `whisper`, `claude` | Lengths, times, and models |
+
+"Paste again" reads only `final`. A line that cannot be read is passed over.
+
+## Sensitive data
+
+| What | Why | How it is kept |
+| --- | --- | --- |
+| The API key | It spends money | Mode 600. Never in a log, a notification, or `dictate doctor` |
+| The history | Everything dictated | Mode 600, in a folder of mode 700 |
+| The audio | The user's voice | In memory-backed storage only the user can open, deleted when done |
+
+## Changing it
+
+A new field in the history is added, never renamed, and a reader takes a missing one as null. So there are no migrations.

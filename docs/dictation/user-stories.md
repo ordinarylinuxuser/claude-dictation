@@ -319,3 +319,6 @@ Where the code falls short of a line above, checked on 2026-12-28 by running its
 | DIC-16.3 | After a restart, a dictation discarded in the preview is what gets pasted. |
 | DIC-19.3, DIC-23.3 | Commands do not read `~/.config/dictate/env`, which only the services load, so they check and show the defaults. |
 | DIC-20.2 | The history file is readable by every user (mode 644). Here the home folder's own mode, 700, keeps others out. |
+| DIC-02.1, DIC-05.3 | Taking the `#` off a setting in the installed settings file keeps the note after it as part of the value. A number then stops the service from starting. |
+| DIC-05.2 | A recording is left behind when the service stops while it is worked on. |
+| DIC-24.4 | Read only: with no terminal to ask in, `--purge` deletes without asking. |
