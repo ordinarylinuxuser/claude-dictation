@@ -9,7 +9,6 @@ import itertools
 import json
 import os
 import queue
-import shutil
 import signal
 import socket
 import subprocess
@@ -22,7 +21,7 @@ from pathlib import Path
 from . import history, windows
 from .audio import Recorder, peak_level
 from .cleanup import Cleaner
-from .config import (APP, DELIVERY, KEEP_AUDIO, MAX_SECONDS, RUNTIME, SILENT_PEAK, SOCK,
+from .config import (APP, DELIVERY, HISTORY, KEEP_AUDIO, MAX_SECONDS, RUNTIME, SILENT_PEAK, SOCK,
                      SETTING_PROBLEMS, WHISPER_MODEL, autostop_enabled, default_mode, in_use, log, preview_enabled,
                      private_dir, tech_enabled)
 from .deliver import deliver
@@ -50,15 +49,22 @@ class Job:
     target_window: str | None = None
 
 
+class NoPreview(Exception):
+    """The preview could not be shown, so nobody has seen the text."""
+
+
 def review(raw: str, cleaned: str, warning: str | None) -> str | None:
     """The optional preview: an editable box. None if you cancel."""
-    if not shutil.which("kdialog"):
-        return cleaned
     heard = raw if len(raw) <= 400 else raw[:400] + "…"
     label = ("⚠ " + warning + "\n\n" if warning else "") + \
         "Edit if needed. OK delivers it, Cancel discards it.\n\nHeard: " + heard
-    r = subprocess.run(["kdialog", "--title", "Dictation → Claude", "--geometry", "900x420",
-                        "--textinputbox", label, cleaned], capture_output=True, text=True)
+    try:
+        r = subprocess.run(["kdialog", "--title", "Dictation → Claude", "--geometry", "900x420",
+                            "--textinputbox", label, "--", cleaned], capture_output=True, text=True)
+    except FileNotFoundError:
+        raise NoPreview("kdialog isn't installed") from None
+    if r.returncode not in (0, 1):  # 1 is Cancel
+        raise NoPreview("kdialog could not open")
     return r.stdout.rstrip("\n") if r.returncode == 0 else None
 
 
@@ -187,35 +193,57 @@ class Daemon:
             log(f"job {job.id}: no speech recognised")
             job.notify("no-speech", "Speak a little closer to the mic, or check it with: dictate doctor --mic")
             return
+        # From here on there are words, so the history gets its row whatever fails.
+        row = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "project": str(project or ""), "mode": job.mode, "tech": tech,
+               "audio_s": round(job.duration, 2), "stt_s": round(t1 - t0, 2), "cleanup_s": None,
+               "whisper": WHISPER_MODEL, "claude": None, "raw": raw, "cleaned": None, "final": None, "warning": None,
+               "delivery": None, "error": None}
+        try:
+            self._tidy(job, row, context, line)
+            self._hand_over(job, row)
+        except Exception as e:
+            row["error"] = str(e)
+            raise RuntimeError(f"{e}. What you said is in the history" if HISTORY else str(e)) from e
+        finally:
+            history.append(row)
+
+    def _tidy(self, job: Job, row: dict, context: str, line: str) -> None:
+        """Has Claude turn the words into the prompt, and notes the result in the row."""
         if job.mode != "raw":
             self.stage = "cleaning"
             job.notify("cleaning", line)
-        cleaned, warning = self.clean(raw, context, job.mode, tech)
-        t2 = time.monotonic()
-        model = self.clean.last_model if job.mode != "raw" else None
-        log(f"job {job.id}: stt {t1 - t0:.2f}s, cleanup {t2 - t1:.2f}s ({model}{', tech' if tech else ''}), "
-            f"project={project}")
+        t = time.monotonic()
+        row["cleaned"], row["warning"] = self.clean(row["raw"], context, job.mode, row["tech"])
+        row["cleanup_s"] = round(time.monotonic() - t, 2)
+        row["claude"] = self.clean.last_model if job.mode != "raw" else None
+        log(f"job {job.id}: stt {row['stt_s']}s, cleanup {row['cleanup_s']}s ({row['claude']}"
+            f"{', tech' if row['tech'] else ''}), project={row['project'] or None}")
+
+    def _hand_over(self, job: Job, row: dict) -> None:
+        """Shows the text if you review first, and puts it in your window."""
+        text, warning, how = row["cleaned"], row["warning"], DELIVERY
+        if not text.strip():
+            job.notify("nothing", "Only filler words, so there is nothing to paste.")
+            return
         if job.show_preview:
             self.stage = "reviewing"
             job.notify("review", "Edit if needed, then OK to paste.")
-            final = review(raw, cleaned, warning)
-        else:
-            final = cleaned
-        result = None
-        if final:
-            self.stage = "delivering"
-            self.last_text = final
-            result = deliver(final, DELIVERY, job.notify, job.target_window)
-            if warning and not job.show_preview:  # with no preview, this is the only place to see it
-                job.notify("check", warning)
-            elif result == "pasted":
-                job.notify("pasted", final)
-        else:
-            job.notify("cancelled", "Discarded in the preview.")
-        history.append({"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "project": str(project or ""),
-                        "mode": job.mode, "tech": tech, "audio_s": round(job.duration, 2), "stt_s": round(t1 - t0, 2),
-                        "cleanup_s": round(t2 - t1, 2), "whisper": WHISPER_MODEL, "claude": model,
-                        "raw": raw, "cleaned": cleaned, "final": final, "warning": warning, "delivery": result})
+            try:
+                text = review(row["raw"], text, warning)
+            except NoPreview as e:  # text you have not seen is never pasted
+                how, warning = "clipboard", f"No preview: {e}. The text is on the clipboard, not pasted."
+            else:
+                warning = None  # you saw it in the preview
+            if not text or not text.strip():
+                job.notify("cancelled", "Discarded in the preview.")
+                return
+        row["final"] = self.last_text = text
+        self.stage = "delivering"
+        row["delivery"] = deliver(text, how, job.notify, job.target_window)
+        if warning:
+            job.notify("check", warning)
+        elif row["delivery"] == "pasted":
+            job.notify("pasted", text)
 
     def repaste(self) -> str:
         """Pastes the last dictation again into whatever window is focused now."""

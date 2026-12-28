@@ -8,7 +8,7 @@ import sys
 import time
 from pathlib import Path
 
-from .config import CONFIG_DIR, LEXICON_FILES, PROJECT_FILE, PROJECT_MAX_AGE_H, REPO_DIR, STATE_DIR, env
+from .config import CONFIG_DIR, LEXICON_FILES, PROJECT_FILE, PROJECT_MAX_AGE_H, REPO_DIR, STATE_DIR, env, private_dir
 
 
 def read_head(path: Path, limit: int) -> str:
@@ -39,7 +39,7 @@ def record_project_from_hook() -> int:
         data = {}
     cwd = os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd()
     try:
-        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        private_dir(STATE_DIR)
         tmp = PROJECT_FILE.with_suffix(".tmp")
         tmp.write_text(json.dumps({"cwd": cwd, "session_id": data.get("session_id"), "ts": time.time()}))
         tmp.replace(PROJECT_FILE)

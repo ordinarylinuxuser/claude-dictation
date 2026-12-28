@@ -2,30 +2,42 @@
 from __future__ import annotations
 
 import json
+import os
 
-from .config import HISTORY, HISTORY_FILE, STATE_DIR
+from .config import HISTORY, HISTORY_FILE, STATE_DIR, log, private_dir
+
+
+TAIL = 1024 * 1024  # bytes read back for "paste again", so a long history costs nothing
 
 
 def append(entry: dict) -> None:
+    """Adds one dictation. Only you can read the file."""
     if not HISTORY:
         return
-    STATE_DIR.mkdir(parents=True, exist_ok=True)
-    with HISTORY_FILE.open("a") as f:
-        f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    try:
+        private_dir(STATE_DIR)
+        fd = os.open(HISTORY_FILE, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+        with open(fd, "a", encoding="utf-8") as f:
+            os.fchmod(fd, 0o600)  # one written before this was readable by others
+            f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    except OSError as e:  # a full disk must not make a dictation that was pasted look failed
+        log(f"the history was not written: {e}")
 
 
 def last_text() -> str | None:
-    """The most recent text that was delivered (or would have been), for "paste again"."""
+    """The text you last accepted, for "paste again". Never one you discarded."""
     try:
-        lines = HISTORY_FILE.read_text().splitlines()
+        with HISTORY_FILE.open("rb") as f:
+            size = f.seek(0, os.SEEK_END)
+            f.seek(max(0, size - TAIL))
+            lines = f.read().splitlines()
     except OSError:
         return None
     for line in reversed(lines):
         try:
-            e = json.loads(line)
-        except ValueError:
+            text = json.loads(line).get("final")
+        except (ValueError, AttributeError):
             continue
-        text = e.get("final") or e.get("cleaned")
         if text:
             return text
     return None
