@@ -102,6 +102,11 @@ def _git_branch(start: Path) -> str | None:
     return None
 
 
+def without_comments(text: str) -> str:
+    """A glossary or lexicon without its <!-- comments -->, which explain the file and hold examples."""
+    return re.sub(r"<!--.*?-->", "", text, flags=re.S).strip()
+
+
 _TERM_RE = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s*`?([^`:=—–]{1,48}?)`?\s*(?::|=|—|–|\s-\s|$)")
 
 
@@ -113,6 +118,25 @@ def glossary_terms(text: str) -> list[str]:
         if m:
             terms.append(m.group(1).strip())
     return terms
+
+
+_ENTRY = re.compile(r"^(\s*(?:[-*•]|\d+[.)])\s*(?:`[^`]+`|[^`:=—–]{1,48}?))\s*(?::|=|—|–|\s-\s)\s*(.+)$")
+_SPELLING = re.compile(r"[\"“”]|\b(?:hear|heard|sounds?|say|said|pronounced?|spelled|spelt|spelling|written|words?"
+                       r"|letters?|capitals?|(?:upper|lower) ?case|never|not)\b", re.I)
+
+
+def spellings(glossary: str) -> str:
+    """The glossary as Claude gets it: each name with how it sounds or is written, and not with what it is.
+
+    Told that a name is "the main daemon", Claude put it in where someone said "the main service"."""
+    lines = []
+    for line in glossary.splitlines():
+        if m := _ENTRY.match(line):
+            parts = [part.strip() for part in re.split(r"[;,()]", m.group(2))]
+            kept = [part if _SPELLING.search(part) else " ".join(re.findall(r"`[^`]+`", part)) for part in parts]
+            line = m.group(1) + (": " if any(kept) else "") + ", ".join(filter(None, kept))
+        lines.append(line)
+    return "\n".join(lines)
 
 
 def lexicon_files(project: Path | None) -> list[tuple[str, Path]]:
@@ -145,9 +169,9 @@ def project_context(project: Path | None, tech: bool = False) -> tuple[str, list
         parts.append(f"Project: {project.name}" + (f"\nGit branch: {branch}" if branch else ""))
         terms.append(project.name)
         for rel in (".claude/dictation.md", ".dictation-glossary.md"):
-            g = read_head(project, rel, 6000)
+            g = without_comments(read_head(project, rel, 6000))
             if g:
-                parts.append(f'<glossary source="{rel}">\n{g}\n</glossary>')
+                parts.append(f'<glossary source="{rel}">\n{spellings(g)}\n</glossary>')
                 terms += glossary_terms(g)
                 break
         for rel in ("CLAUDE.md", ".claude/CLAUDE.md"):
@@ -161,14 +185,14 @@ def project_context(project: Path | None, tech: bool = False) -> tuple[str, list
                 parts.append("Top-level files: " + ", ".join(names))
         except OSError:
             pass
-    g = _personal("glossary.md", 4000)
+    g = without_comments(_personal("glossary.md", 4000))
     if g:
-        parts.append(f'<glossary source="personal">\n{g}\n</glossary>')
+        parts.append(f'<glossary source="personal">\n{spellings(g)}\n</glossary>')
         terms += glossary_terms(g)
     if tech:
         for label, _ in lexicon_files(project):
-            lx = (read_head(project, label, 12000) if project and label != "personal" else
-                  _personal("lexicon.md", 12000))
+            lx = without_comments(read_head(project, label, 12000) if project and label != "personal" else
+                                  _personal("lexicon.md", 12000))
             if not lx:
                 continue
             parts.append(f'<lexicon source="{label}">\n{lx}\n</lexicon>')

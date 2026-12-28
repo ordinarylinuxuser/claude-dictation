@@ -75,7 +75,7 @@ Measured on this VM: 11 s clip, warm model, `beam_size=1`, int8, 8 threads:
 
 - **Which project:** a Claude Code `SessionStart` + `UserPromptSubmit` hook ([config/claude-hooks.json](config/claude-hooks.json)) writes the project directory of the session you last used to `~/.local/state/dictate/current-project.json`. The hotkey process has no useful working directory, and this follows you as you switch sessions. The hook prints nothing, which matters because hook output would become Claude context. Override with `dictate toggle -p DIR`.
 - **What gets sent:** the project's name (not where it is), git branch, `.claude/dictation.md` (or `.dictation-glossary.md`) up to 6 KB, `CLAUDE.md` up to 8 KB, top-level file names, and an optional personal `~/.config/dictate/glossary.md`.
-- Glossary terms are also passed to Whisper as `initial_prompt`, so names are recognised correctly in the first place, not only fixed afterwards. Template: [examples/dictation.md](examples/dictation.md).
+- Glossary terms are also passed to Whisper as `initial_prompt`, so names are recognised correctly in the first place, not only fixed afterwards. A name is put in only where you said something that sounds like it, so Claude gets how it sounds or is written ("heard as …", "one word"), and not your note on what it is. Template: [examples/dictation.md](examples/dictation.md). Comments (`<!-- -->`) in a glossary or lexicon are not used.
 
 ### Technical wording (optional layer)
 

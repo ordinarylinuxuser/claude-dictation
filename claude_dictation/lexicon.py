@@ -15,7 +15,7 @@ from pathlib import Path
 
 from .claude import answer_text, api_key, ask, new_client, reasoning
 from .config import LEXICON_FILES, SCAN_EFFORT, SCAN_MODEL, SCAN_PROMPT_FILE, log
-from .project import NEVER_READ, read_head, write_in
+from .project import NEVER_READ, read_head, without_comments, write_in
 
 SKIP_DIRS = {".git", "node_modules", "vendor", "third_party", "dist", "build", "out", "target", ".venv", "venv",
              "env", "__pycache__", ".mypy_cache", ".pytest_cache", ".tox", ".next", ".nuxt", "coverage",
@@ -136,7 +136,8 @@ def digest(root: Path, existing: str | None = None) -> str:
         parts.append(f'<manifest path="{rel}">\n{without_secrets(read_head(root, rel, 4000))}\n</manifest>')
     glossary = root / ".claude" / "dictation.md"
     if glossary.is_file():
-        parts.append(f"<dictation_glossary>\n{read_head(root, ".claude/dictation.md", 6000)}\n</dictation_glossary>")
+        names = without_comments(read_head(root, ".claude/dictation.md", 6000))
+        parts.append(f"<dictation_glossary>\n{names}\n</dictation_glossary>")
     used = sum(len(p) for p in parts)
     parts.append(f"<source_outline>\n{outline(root, files, max(20000, 160000 - used))}\n</source_outline>")
     if existing:
@@ -175,9 +176,9 @@ def scan(root: Path, replace: bool = False) -> tuple[Path, dict]:
     existing = read_head(root, rel, 200_000) or None
     if not existing and (root / rel).is_file():
         raise RuntimeError(f"{root / rel} can't be read as a lexicon, so nothing was written")
-    if existing and "drafted by `dictate lexicon scan`" not in existing and len(existing.strip()) < 40:
+    if existing and "drafted by `dictate lexicon scan`" not in existing and len(without_comments(existing)) < 40:
         existing = None  # an empty template
-    body, stats = draft(root, existing)
+    body, stats = draft(root, without_comments(existing) if existing else None)
     content = HEADER.format(date=time.strftime("%Y-%m-%d"), model=stats["model"]) + body + "\n"
     if existing and replace:
         write_in(root, f"{rel}.bak", existing)

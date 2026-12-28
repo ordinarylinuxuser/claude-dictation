@@ -1,11 +1,12 @@
 # Dictation glossary
-<!-- Copy to <project>/.claude/dictation.md. Each "- term: note" line (or `backticked` word)
-     becomes a Whisper vocabulary hint, and the whole file goes to Haiku as context.
-     Add a term whenever you have to fix the same mis-hearing twice. -->
+<!-- The unusual names in this project, one on each line, with how they are misheard. Whisper listens for
+     them, and Claude corrects a word that sounds like one. Add a name when you had to fix it twice.
+     What a name is stays here: Claude gets only how it
+     sounds or is written. Nothing inside a comment like this one is used. For example:
 
-- `orbitd`: the main daemon (often heard as "orbit D", "orbited")
 - `kubectl`: heard as "cube control", "cube cuddle"
 - `pytest`: heard as "pie test"
 - `validateSession`: auth helper in `src/auth/session.ts`
-- FreeOrbit: sibling project, one word, capital F and O
-- `pnpm`: heard as "P N P M", never "npm"
+- Freeorbit: one word, capital F
+-->
+
