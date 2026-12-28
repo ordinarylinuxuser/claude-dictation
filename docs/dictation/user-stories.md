@@ -308,4 +308,4 @@ Acceptance:
 
 ## Not met yet
 
-None. The lines that wait for the owner to try them are in the [build order's chunk notes](../log/build-order/dictation.md#chunk-notes).
+None. How the lines that no test can prove were tried is in the [build order's chunk notes](../log/build-order/dictation.md#chunk-notes).
