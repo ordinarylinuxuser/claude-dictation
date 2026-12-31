@@ -518,7 +518,7 @@
         },
         "proof": {
           "type": "string",
-          "description": "The folder of the chunks' proof files, one per chunk: how each acceptance line was proven, written by wf done chunk, the walks signed off, kept by wf ask record, and a bypass of the full check, with who, when, and why. Default: \"docs/log/proof\".",
+          "description": "The folder of the chunks' proof files, one per chunk: how each acceptance line was proven, written by wf done chunk, the walks signed off, kept by wf ask record, a bypass of the full check, with who, when, and why, and the client's sentences and live checks, whose rows wf testdata sentences keeps. Default: \"docs/log/proof\".",
           "default": "docs/log/proof"
         }
       },
@@ -636,7 +636,7 @@
             "warn",
             "off"
           ],
-          "description": "At wf done chunk, what an acceptance line the chunk end holds (testdata.chunkScope says which), or a product, safety, or untyped rule, that no test proves does. Craft rules are not gated, nor are check rows from before v0.69.0. doc:check does the same for a chunk the branch moves to the done list while its proof file leaves out an acceptance line. One of: \"fail\" the chunk end fails; \"warn\" it is said, and the chunk end passes; \"off\" nothing is checked. Default: \"fail\". Why: An acceptance line no test proves is a promise nobody kept. Check rows held that job until Freeorbit had 560 for 105 stories, half cited by no code (2026-11-15); a story's own lines are a bounded list with one author. Warn eases in a project whose tests cite check IDs.",
+          "description": "At wf done chunk, what an acceptance line the chunk end holds (testdata.chunkScope says which), or a product, safety, or untyped rule, that no test proves does. Craft rules are not gated, nor are check rows from before v0.69.0. doc:check does the same for a chunk the branch moves to the done list while its proof file leaves out an acceptance line. While board.proof is steps, wf done chunk holds the client's sentence for each line a test proves the same way, and doc:check only warns. One of: \"fail\" the chunk end fails; \"warn\" it is said, and the chunk end passes; \"off\" nothing is checked. Default: \"fail\". Why: An acceptance line no test proves is a promise nobody kept. Check rows held that job until Freeorbit had 560 for 105 stories, half cited by no code (2026-11-15); a story's own lines are a bounded list with one author. Warn eases in a project whose tests cite check IDs.",
           "default": "fail"
         },
         "chunkScope": {
@@ -2332,7 +2332,7 @@
     },
     "tracks": {
       "type": "object",
-      "description": "The quick, chunk, and area tracks that wf ready and wf done check. Default: {\"check\":\"\",\"fullCheck\":\"\",\"quickPaths\":[\"docs/**\",\"**/*.md\",\"tools/**\",\".claude/**\",\".opencode/**\",\".workflow/**\",\".github/**\"],\"notQuick\":[\"docs/**/test-data/**\"]}.",
+      "description": "The quick, chunk, and area tracks that wf ready and wf done check. Default: {\"check\":\"\",\"fullCheck\":\"\",\"quickPaths\":[\"docs/**\",\"**/*.md\",\"tools/**\",\".claude/**\",\".opencode/**\",\".workflow/**\",\".github/**\"],\"notQuick\":[\"docs/**/test-data/**\"],\"plan\":\"suggest\"}.",
       "default": {
         "check": "",
         "fullCheck": "",
@@ -2347,7 +2347,8 @@
         ],
         "notQuick": [
           "docs/**/test-data/**"
-        ]
+        ],
+        "plan": "suggest"
       },
       "properties": {
         "check": {
@@ -2385,6 +2386,16 @@
           "default": [
             "docs/**/test-data/**"
           ]
+        },
+        "plan": {
+          "type": "string",
+          "enum": [
+            "off",
+            "suggest",
+            "mandatory"
+          ],
+          "description": "Whether a chunk's work beyond its stories, such as moving data or changing a live system, is planned before it starts. The chunk's note says `Plan:` and the plan's path, or `Plan: none, <why>`; a doc named after the chunk and titled as a plan is found too. A reason always passes, and a small change or a follow-up is never asked. One of: \"off\" nothing is asked; \"suggest\" wf ready chunk asks for a plan to be offered where one may help, and skipping it holds nothing up; \"mandatory\" wf ready chunk and wf done chunk fail while the chunk has neither a plan nor a reason for none. Default: \"suggest\". Why: Work on a live system was planned with nothing asking for it, and a chunk of stories alone never needed a plan, so it is offered where it helps and a reason always passes (docs/features/chunk-evidence.md, 2026-12-31).",
+          "default": "suggest"
         }
       },
       "additionalProperties": false
@@ -2666,7 +2677,7 @@
     },
     "board": {
       "type": "object",
-      "description": "The client's board, which shows each story, its status, and its acceptance lines; the repo writes and the board only shows. Default: {\"provider\":\"monday\",\"boardId\":\"\",\"tokenEnv\":\"MONDAY_API_TOKEN\",\"apiVersion\":\"2026-10\",\"branch\":\"main\",\"environment\":\"board\",\"columns\":{\"storyId\":\"story_id\",\"area\":\"area\",\"status\":\"wf_status\",\"chunk\":\"chunk\",\"story\":\"story\",\"pr\":\"pr\",\"owner\":\"owner\",\"clientReview\":\"client_review\",\"frames\":\"frames\",\"screenshots\":\"built_screens\",\"workId\":\"work_id\",\"workStatus\":\"work_status\",\"workWho\":\"work_who\",\"workNote\":\"work_note\",\"unblocks\":\"unblocks\"},\"titles\":{\"storyId\":\"Story ID\",\"area\":\"Area\",\"status\":\"Build\",\"chunk\":\"Chunk\",\"story\":\"Story\",\"pr\":\"PR\",\"owner\":\"Owner\",\"clientReview\":\"Client review\",\"frames\":\"Frames\",\"screenshots\":\"Built screens\",\"workId\":\"Work ID\",\"workStatus\":\"Work status\",\"workWho\":\"Who\",\"workNote\":\"Status note\",\"unblocks\":\"Unblocks\"},\"statuses\":{\"drafting\":\"Drafting\",\"backlog\":\"Backlog\",\"planned\":\"Planned\",\"inProgress\":\"In progress\",\"checking\":\"Checking\",\"done\":\"Built\"},\"workStatuses\":{\"done\":\"Done\",\"now\":\"Now\",\"next\":\"Next\",\"later\":\"Later\",\"waiting\":\"Waiting\"},\"workItems\":{\"plans\":{},\"group\":\"{area} · Behind the scenes\",\"people\":{}},\"reviewLabels\":[\"Not ready\",\"Ready for review\",\"Approved\",\"Changes requested\"],\"reviewDone\":\"Approved\",\"frameMaxBytes\":5000000,\"screenshots\":{\"rows\":\"all\"},\"retiredGroup\":\"Retired\",\"bot\":{\"name\":\"Orbit\"},\"readFrom\":[],\"clients\":{},\"show\":{\"deliveryNotes\":true,\"frames\":true,\"screenshots\":true,\"clientQuestions\":true,\"pullRequests\":false},\"proof\":\"off\"}.",
+      "description": "The client's board, which shows each story, its status, and its acceptance lines; the repo writes and the board only shows. Default: {\"provider\":\"monday\",\"boardId\":\"\",\"tokenEnv\":\"MONDAY_API_TOKEN\",\"apiVersion\":\"2026-10\",\"branch\":\"main\",\"environment\":\"board\",\"columns\":{\"storyId\":\"story_id\",\"area\":\"area\",\"status\":\"wf_status\",\"chunk\":\"chunk\",\"story\":\"story\",\"pr\":\"pr\",\"owner\":\"owner\",\"clientReview\":\"client_review\",\"frames\":\"frames\",\"screenshots\":\"built_screens\",\"workId\":\"work_id\",\"workStatus\":\"work_status\",\"workWho\":\"work_who\",\"workNote\":\"work_note\",\"unblocks\":\"unblocks\"},\"titles\":{\"storyId\":\"Story ID\",\"area\":\"Area\",\"status\":\"Build\",\"chunk\":\"Chunk\",\"story\":\"Story\",\"pr\":\"PR\",\"owner\":\"Owner\",\"clientReview\":\"Client review\",\"frames\":\"Frames\",\"screenshots\":\"Built screens\",\"workId\":\"Work ID\",\"workStatus\":\"Work status\",\"workWho\":\"Who\",\"workNote\":\"Status note\",\"unblocks\":\"Unblocks\"},\"statuses\":{\"drafting\":\"Drafting\",\"backlog\":\"Backlog\",\"planned\":\"Planned\",\"inProgress\":\"In progress\",\"checking\":\"Checking\",\"done\":\"Built\"},\"workStatuses\":{\"done\":\"Done\",\"now\":\"Now\",\"next\":\"Next\",\"later\":\"Later\",\"waiting\":\"Waiting\"},\"workItems\":{\"plans\":{},\"group\":\"{area} · Behind the scenes\",\"people\":{}},\"reviewLabels\":[\"Not ready\",\"Ready for review\",\"Approved\",\"Changes requested\"],\"reviewDone\":\"Approved\",\"frameMaxBytes\":5000000,\"screenshots\":{\"rows\":\"all\"},\"retiredGroup\":\"Retired\",\"bot\":{\"name\":\"Orbit\"},\"readFrom\":[],\"clients\":{},\"show\":{\"deliveryNotes\":true,\"frames\":true,\"screenshots\":true,\"clientQuestions\":true,\"pullRequests\":false},\"proof\":\"off\",\"proofLayout\":\"after\",\"proofMarks\":\"color\"}.",
       "default": {
         "provider": "monday",
         "boardId": "",
@@ -2752,7 +2763,9 @@
           "clientQuestions": true,
           "pullRequests": false
         },
-        "proof": "off"
+        "proof": "off",
+        "proofLayout": "after",
+        "proofMarks": "color"
       },
       "properties": {
         "provider": {
@@ -3225,8 +3238,28 @@
             "summary",
             "steps"
           ],
-          "description": "How each acceptance line of a story was checked, in its pinned comment, from the proof files `wf done chunk` commits. Only words that pass the work item check go, and a walker's name only when `people` lists them. One of: \"off\" not shown; \"summary\" each line marked checked by a test, walked and by whom, coming later, disputed, or not checked, with the count, which the delivery note gives too; \"steps\" as summary, with a test's name and a walk's note as well. Default: \"off\". Why: A client reads how the work was checked only when the owner wants them to, so it starts off; and a test's name is the team's words, so the client sees it only with steps (story-proof.md, 2026-12-20).",
+          "description": "How each acceptance line of a story was checked, in its pinned comment, from the proof files `wf done chunk` commits. With steps, wf done chunk waits on a sentence for each line a test proves, saying what the test tried and what happened, and the board also shows a live check, a dated record of someone trying it for real, when one was added. Only words that pass the work item check go, and a walker's name only when `people` lists them. One of: \"off\" not shown; \"summary\" each line marked checked by a test, walked and by whom, coming later, disputed, not checked, or with no separate check by choice, with the count; \"steps\" as summary, with a sentence on what each test tried, a dated try of the real thing, and a walk's note as well. Default: \"off\". Why: A client reads how the work was checked only when the owner wants them to, so it starts off; and a test's name is the team's words, so the client never sees one: steps shows a sentence written for them (story-proof.md, 2026-12-31).",
           "default": "off"
+        },
+        "proofLayout": {
+          "type": "string",
+          "enum": [
+            "after",
+            "list",
+            "quoted"
+          ],
+          "description": "Where the pinned comment says how each acceptance line was checked, while board.proof is on. With `after`, the criteria are written as they are with board.proof off, so they can be copied out alone. One of: \"after\" the acceptance criteria first, alone, so they copy clean, then each again with how it was checked; \"list\" one list, each line in bold with how it was checked as its last point; \"quoted\" each line in bold, with how it was checked under it in a quote block, which monday shows grey. Default: \"after\". Why: In one list, a promise and how it was checked read as one text, so the client gets the criteria alone first, which copy out clean, and how each was checked in a part of its own (the owner's call, board-sync.md, 2027-01-01).",
+          "default": "after"
+        },
+        "proofMarks": {
+          "type": "string",
+          "enum": [
+            "color",
+            "plain",
+            "none"
+          ],
+          "description": "The mark by each acceptance line where the pinned comment says how it was checked, while board.proof is on. One of: \"color\" thin: a green ✓ checked, an amber … to come, a red ↻ being looked at again, – no separate check, and ○ not checked; \"plain\" as color, with no colour; \"none\" no mark; the words say it. Default: \"color\". Why: A thin tick in green says what is done at a glance; emoji looked blocky beside the text, and grey marks were hard to see (the owner's call, board-sync.md, 2027-01-01).",
+          "default": "color"
         }
       },
       "additionalProperties": false

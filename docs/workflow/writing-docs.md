@@ -88,10 +88,12 @@ Flows live in `user-flows.md` for that area, as mermaid flowcharts. Name nodes i
 
 ## Plan docs
 
-An area may have a plan doc for the work that is not a story: research, rounds of questions with a domain expert, a trial, the architecture. It may have several, one for each piece of such work, such as a move to another host. Start one from the kit's `features/docs/templates/plan.md`.
+An area may have a plan doc for the work that is not a story: research, rounds of questions with a domain expert, a trial, the architecture. It may have several, one for each piece of such work, such as a move to another host. A chunk may have its own too, or several. Start one from the kit's `features/docs/templates/plan.md`.
 
 - **Only work that is not a story.** A step leaves behind knowledge, a decision, or a tool. What a person can check by using the product is a story, built in the order the build order gives, and never repeated as a step.
 - **It ends where the build order takes over.** A phase that would be "build these stories" is left out; a step that unblocks a story names it under Unblocks.
+- **The riskiest thing first.** The first phase tries what is most likely to go wrong, for real and small, before the rest is built on it.
+- **Its steps have IDs, with or without a board.** `npx wf plan <chunk or path>` prints them, where each stands, and what is wrong in the plan's shape. With `--paste` it prints rows to paste into monday or a sheet.
 
 ```markdown
 ## Phase 1. Understand the documents
@@ -116,6 +118,38 @@ Learn what the documents hold before deciding what to build.
   - **Later.** Waits on an earlier step.
   - **Waiting.** `Waiting on <name>`: waits on a person outside the work, such as the client.
 - **What the client reads.** A phase's title and lead, and a step's text, Who, and Status, so none holds an ID, a link, a backtick, or a file path. `Leaves behind` is the team's and may.
+
+### A chunk's plans and runbooks
+
+A chunk has a plan when it does more than build its stories: it changes a live system, moves data, needs someone else's hands, or takes several pull requests. `tracks.plan` says whether `npx wf ready chunk` leaves it out, suggests it, or needs it.
+
+- **Where it is said.** In the chunk's note, `### <chunk>` in its area's file, or in its row's Detail: a `Plan:` line and a `Runbook:` line, each with one doc or several, or one a bullet. `Runbook: none` is fine. They stay there when the chunk is done.
+- **Found by name too.** A doc named `ch-12-<words>.md`, or `ch-12-13-<words>.md` for two chunks, is their plan when its first line is `# <Title>: plan`, and their runbook when its name or first line says so.
+- **None needed.** `Plan: none, <why>` answers it. A chunk that only builds stories needs no more than that.
+- **The stories stay in the build order.** The plan holds the work around them.
+
+```markdown
+### CH-12
+
+- Plan: [the move](../../plans/ch-12-move.md)
+- Runbook: [cut-over](../../runbooks/ch-12-cut-over.md), [restore](../../runbooks/restore.md)
+```
+
+## Runbooks and their runs
+
+A runbook says how to do something to a real system, step by step. Start one from the kit's `features/docs/templates/runbook.md`. Each time someone follows it, a practice too, they add a row under its `## Runs`, in the same pull request. A try of a step no runbook has goes in the plan's own table. Write each run once.
+
+| Column | Says |
+| --- | --- |
+| Date | The day it was done, as 2026-12-31 |
+| Where | `live` for the system customers use, `test` for a dev or staging one, `drill` for a practice |
+| Tried | What was done, and the chunk's ID in a runbook several chunks follow |
+| What happened | What was seen, with its numbers, such as how long it took |
+| Differed | What did not go as written, or `nothing` |
+
+When nobody followed a finished chunk's runbook, write "Not followed" and why under its `## Runs`.
+
+`npx wf doc:check` warns of a row with a cell left blank. It reads only a table with these five columns, so older records in a shape of their own stay as they are.
 
 ## Logs
 

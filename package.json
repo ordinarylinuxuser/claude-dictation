@@ -10,6 +10,6 @@
     "doc:find": "wf doc:find"
   },
   "devDependencies": {
-    "freeorbit-workflow": "git+https://github.com/freeorbit/freeorbit-workflow.git#v2.38.0"
+    "freeorbit-workflow": "git+https://github.com/freeorbit/freeorbit-workflow.git#v2.43.0"
   }
 }
