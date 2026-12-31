@@ -398,7 +398,7 @@
     },
     "logs": {
       "type": "object",
-      "description": "The append-only logs, by kind. Default: {\"openQuestions\":\"docs/log/open-questions.md\",\"questionsResolved\":\"docs/log/questions-resolved.md\",\"feedback\":\"docs/log/feedback.md\",\"looseQuestions\":[],\"troubleshooting\":\"docs/log/troubleshooting.md\",\"efficiencyLog\":\"docs/log/efficiency-log.md\",\"ledger\":\"docs/log/review/findings.md\",\"ledgerClosed\":\"docs/log/review/closed.md\",\"ledgerClosedDetails\":\"docs/log/review/closed\",\"ledgerClosedPeriod\":\"week\",\"ledgerKeep\":\"drop\",\"ledgerKeepFor\":\"\",\"efficiency\":\"docs/workflow/efficiency.md\",\"decisions\":\"docs/log/decisions\",\"decisionsClosed\":\"docs/log/decisions-closed\",\"e2eRuns\":\"docs/log/e2e-runs.md\",\"proof\":\"docs/log/proof\"}.",
+      "description": "The append-only logs, by kind. Default: {\"openQuestions\":\"docs/log/open-questions.md\",\"questionsResolved\":\"docs/log/questions-resolved.md\",\"feedback\":\"docs/log/feedback.md\",\"looseQuestions\":[],\"troubleshooting\":\"docs/log/troubleshooting.md\",\"efficiencyLog\":\"docs/log/efficiency-log.md\",\"ledger\":\"docs/log/review/findings.md\",\"ledgerReviews\":\"docs/log/review/reviews\",\"ledgerClosed\":\"docs/log/review/closed.md\",\"ledgerClosedDetails\":\"docs/log/review/closed\",\"ledgerClosedPeriod\":\"week\",\"ledgerKeep\":\"drop\",\"ledgerKeepFor\":\"\",\"efficiency\":\"docs/workflow/efficiency.md\",\"decisions\":\"docs/log/decisions\",\"decisionsClosed\":\"docs/log/decisions-closed\",\"e2eRuns\":\"docs/log/e2e-runs.md\",\"proof\":\"docs/log/proof\"}.",
       "default": {
         "openQuestions": "docs/log/open-questions.md",
         "questionsResolved": "docs/log/questions-resolved.md",
@@ -407,6 +407,7 @@
         "troubleshooting": "docs/log/troubleshooting.md",
         "efficiencyLog": "docs/log/efficiency-log.md",
         "ledger": "docs/log/review/findings.md",
+        "ledgerReviews": "docs/log/review/reviews",
         "ledgerClosed": "docs/log/review/closed.md",
         "ledgerClosedDetails": "docs/log/review/closed",
         "ledgerClosedPeriod": "week",
@@ -454,8 +455,13 @@
         },
         "ledger": {
           "type": "string",
-          "description": "The review ledger: open and fixed findings, written only by the code-review-ledger skill. Default: \"docs/log/review/findings.md\".",
+          "description": "The review ledger's shared file: the findings from before v2.36.0, each edited where it stands. New ones go in logs.ledgerReviews. Default: \"docs/log/review/findings.md\".",
           "default": "docs/log/review/findings.md"
+        },
+        "ledgerReviews": {
+          "type": "string",
+          "description": "The review ledger's folder of one file per pull request: its review runs and the findings they raised, so two pull requests do not conflict. Work on the base branch itself shares one file a week, which `wf ledger prune` folds the pull requests' files into once they are over 7 days old. `wf ledger summary` puts every file in one page. Default: \"docs/log/review/reviews\". Why: Every review run edited the same lines of one file, so of 92 merges of main into a pull request in a project of five, 78 conflicted in the ledger, and GitHub runs no check while one does; with a file per pull request, 4 did (replayed 2026-12-30).",
+          "default": "docs/log/review/reviews"
         },
         "ledgerClosed": {
           "type": "string",
@@ -766,7 +772,7 @@
     },
     "review": {
       "type": "object",
-      "description": "The code review: its rubric, threat model, hot paths, scans, and models. Default: {\"rubric\":\"docs/workflow/code-standards.md\",\"performanceRubric\":\"docs/workflow/performance-standards.md\",\"dataRubric\":\"docs/workflow/data-standards.md\",\"dataEngines\":[],\"languages\":{},\"threatModel\":\"\",\"hotPaths\":\"\",\"performance\":\"deep\",\"reads\":[],\"web\":\"advisory and official sources only: OSV, GitHub advisories, NVD, and package registry pages\",\"webDomains\":[],\"depFiles\":[\"package.json\",\"package-lock.json\",\"npm-shrinkwrap.json\",\"pnpm-lock.yaml\",\"yarn.lock\",\"bun.lock\",\"bun.lockb\"],\"diffExclude\":[\"docs/**\",\"**/package-lock.json\",\"**/npm-shrinkwrap.json\",\"**/pnpm-lock.yaml\",\"**/yarn.lock\",\"**/bun.lock\",\"**/bun.lockb\"],\"verify\":false,\"models\":{\"deep\":{\"review\":\"opus\",\"verify\":\"sonnet\"},\"light\":{\"review\":\"sonnet\",\"verify\":\"opus\"}},\"scans\":{\"every\":[],\"deps\":[],\"full\":[],\"structure\":[],\"perf\":[]},\"gates\":{\"pr\":\"off\",\"commit\":\"off\",\"chunk\":\"choose\"},\"prComment\":false}.",
+      "description": "The code review: its rubric, threat model, hot paths, scans, and models. Default: {\"rubric\":\"docs/workflow/code-standards.md\",\"performanceRubric\":\"docs/workflow/performance-standards.md\",\"dataRubric\":\"docs/workflow/data-standards.md\",\"dataEngines\":[],\"languages\":{},\"threatModel\":\"\",\"hotPaths\":\"\",\"performance\":\"deep\",\"reads\":[],\"web\":\"advisory and official sources only: OSV, GitHub advisories, NVD, and package registry pages\",\"webDomains\":[],\"depFiles\":[\"package.json\",\"package-lock.json\",\"npm-shrinkwrap.json\",\"pnpm-lock.yaml\",\"yarn.lock\",\"bun.lock\",\"bun.lockb\"],\"diffExclude\":[\"docs/**\",\"**/package-lock.json\",\"**/npm-shrinkwrap.json\",\"**/pnpm-lock.yaml\",\"**/yarn.lock\",\"**/bun.lock\",\"**/bun.lockb\"],\"verify\":false,\"models\":{\"deep\":{\"review\":\"opus\",\"verify\":\"sonnet\"},\"light\":{\"review\":\"sonnet\",\"verify\":\"opus\"}},\"scans\":{\"every\":[],\"deps\":[],\"full\":[],\"structure\":[],\"perf\":[]},\"gates\":{\"pr\":\"off\",\"commit\":\"off\",\"chunk\":\"choose\"},\"prComment\":false,\"summaryPage\":false}.",
       "default": {
         "rubric": "docs/workflow/code-standards.md",
         "performanceRubric": "docs/workflow/performance-standards.md",
@@ -820,7 +826,8 @@
           "commit": "off",
           "chunk": "choose"
         },
-        "prComment": false
+        "prComment": false,
+        "summaryPage": false
       },
       "properties": {
         "rubric": {
@@ -1087,7 +1094,12 @@
         },
         "prComment": {
           "type": "boolean",
-          "description": "One comment on each pull request, posted and then edited on each push by the review workflow: the last run, and tables of the findings fixed, closed by a decision, and still open, from the ledger against the base's. A fork's pull request gets none. With logs.ledgerKeep \"drop\", a verified finding is gone, so the comment lists it by ID only. Default: false. Why: A reviewer of a pull request saw neither what the review found nor what was done with it, and a project that reviewed in pull requests before the kit kept its findings in them; a comment, not the body, keeps the tables out of main's history (the owner's call, 2026-12-21).",
+          "description": "One comment on each pull request, posted and then edited on each push by the review workflow: the last run, and tables of the findings fixed, closed by a decision, and still open, from the ledger against the base's. A fork's pull request gets none. Default: false. Why: A reviewer of a pull request saw neither what the review found nor what was done with it, and a project that reviewed in pull requests before the kit kept its findings in them; a comment, not the body, keeps the tables out of main's history (the owner's call, 2026-12-21).",
+          "default": false
+        },
+        "summaryPage": {
+          "type": "boolean",
+          "description": "The review ledger's summary on GitHub: each time the base branch changes, a workflow of its own puts every finding, and where the reviews stand, in one page on the branch wf/review-summary. Its job may write to the repository. Off by default. Default: false. Why: With a ledger file per pull request, no file on the base branch holds every finding, and one that did would conflict in every pull request again; a page built on a branch of its own is always whole, and nothing merges it. Off by default: its job may write to the repository (the owner's call, 2026-12-30).",
           "default": false
         }
       },
