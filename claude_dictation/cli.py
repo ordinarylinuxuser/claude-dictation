@@ -10,6 +10,7 @@
   dictate tech [on|off|toggle]               technical wording: plain words become the project's terms
   dictate lexicon [scan|edit|show]           the project's technical lexicon; scan drafts it from the code
   dictate doctor [--mic]                     check the installation (--mic: test the level)
+  dictate key [--gui]                        set the Anthropic API key; it is asked for unseen, and checked
   dictate serve | tray                       the background service / the tray icon
   dictate hook                               Claude Code hook: remember the current project
   dictate context [-p DIR]                   show the project context sent to Claude
@@ -46,8 +47,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="dictate", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("command", choices=["toggle", "start", "stop", "cancel", "status", "repaste", "mode",
-                                        *config.SWITCHES, "lexicon", "doctor", "serve", "tray", "hook", "context",
-                                        "clean", "file"])
+                                        *config.SWITCHES, "lexicon", "doctor", "key", "serve", "tray", "hook",
+                                        "context", "clean", "file"])
     ap.add_argument("arg", nargs="?", help="the value for mode/preview/autostop/tech, text for clean, a WAV for file")
     ap.add_argument("-p", "--project", help="project directory (default: last Claude Code project)")
     ap.add_argument("-m", "--mode", default=None, choices=MODES,
@@ -63,7 +64,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--mic", action="store_true", help="doctor: also record 2 s and report the level")
     ap.add_argument("--replace", action="store_true",
                     help="lexicon scan: overwrite the existing lexicon (a .bak is kept) instead of writing a draft")
-    ap.add_argument("--gui", action="store_true", help="lexicon scan: report with notifications, open the result")
+    ap.add_argument("--gui", action="store_true",
+                    help="key: ask in a dialog. lexicon scan: report with notifications, open the result")
     a = ap.parse_args(argv)
     if a.project:  # here, as the service would take a relative folder from its own
         folder = Path(a.project).expanduser().resolve()
@@ -72,7 +74,10 @@ def main(argv: list[str] | None = None) -> int:
         a.project = str(folder)
     if a.command == "file" and not (a.arg and Path(a.arg).is_file()):
         ap.error(f"file takes a WAV; there is no file {a.arg}" if a.arg else "file takes a WAV")
-    if a.command in ("clean", "file", "serve") or (a.command == "lexicon" and a.arg == "scan"):
+    if a.command == "key" and a.arg:
+        ap.error("key takes no value, as it would stay in your shell's history. Run: dictate key. "
+                 "If that was a real key, replace it at Anthropic")
+    if a.command in ("clean", "file", "key", "serve") or (a.command == "lexicon" and a.arg == "scan"):
         _use_venv()
 
     if a.command == "hook":
@@ -102,6 +107,9 @@ def main(argv: list[str] | None = None) -> int:
     if a.command == "doctor":
         from . import doctor
         return doctor.run(a.mic)
+    if a.command == "key":
+        from . import key
+        return key.run(a.gui)
     if a.command == "serve":
         from .daemon import Daemon
         Daemon().serve()

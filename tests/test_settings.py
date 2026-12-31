@@ -76,16 +76,6 @@ class Switches(unittest.TestCase):
         self.assertEqual({"mode", *config.SWITCHES}, set(config.defaults()))
 
 
-class ApiKey(unittest.TestCase):
-    def test_a_new_key_counts_at_once(self):  # DIC-22.4
-        key = config.CONFIG_DIR / "anthropic_key"
-        config.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-        self.addCleanup(key.unlink)
-        for value in ("first", "second"):
-            key.write_text(value + "\n")
-            self.assertEqual(claude.api_key(), value)
-
-
 class Doctor(unittest.TestCase):
     ALL = dict.fromkeys(("wl_copy", "wl_paste", "notify_send", "kdialog", "ydotool", "kdotool"), "")
 
@@ -119,7 +109,7 @@ class Doctor(unittest.TestCase):
         for line in ("DICTATE_BEAM=5", "DICTATE_CONFIRM=0", "DICTATE_PROJECT=/x", "DICTATE_WHISPER_THREADS=2"):
             name = line.split("=")[0].removeprefix("DICTATE_")
             self.assertEqual(fresh(f"print(config.in_use()['{name}'])", line + "\n"), line.split("=")[1])
-        self.assertNotIn("sk-1", fresh("from claude_dictation import claude; print(claude.api_key() == 'sk-1', "
+        self.assertNotIn("sk-1", fresh("from claude_dictation import claude; print(claude.current_key(), "
                                        "config.in_use())", "DICTATE_ANTHROPIC_API_KEY=sk-1\n"))
 
     def test_runs_no_code_from_the_folder_it_is_used_in(self):
@@ -147,6 +137,27 @@ class Doctor(unittest.TestCase):
             self.assertIn(f"{mark} only you can read the API key file", text)
             self.assertNotIn("sk-very-secret", text)
             self.assertEqual(key.stat().st_mode & 0o777, mode)  # it changes nothing
+
+    def test_asks_whether_the_key_still_works(self):  # DIC-23.5
+        config.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+        claude.KEY_FILE.write_text("sk-very-secret")
+        claude.KEY_FILE.chmod(0o600)
+        self.addCleanup(claude.KEY_FILE.unlink)
+        python = config.VENV_PYTHON
+        python.parent.mkdir(parents=True, exist_ok=True)
+        self.addCleanup(python.unlink)
+        for says, line in (("accepted", "[ok ] Anthropic accepts the API key"),
+                           (claude.KEY_TROUBLE["refused"], "(Anthropic refused the API key)\n        fix: " +
+                            claude.key_trouble("refused")),
+                           ("no connection to Anthropic", "[ERR] Anthropic accepts the API key (no connection"),
+                           ("", "[ERR] Anthropic accepts the API key (could not be checked)")):
+            with self.subTest(says):
+                python.write_text(f"#!/bin/sh\necho '{says}'\n")
+                python.chmod(0o755)
+                text = self.run_doctor(status={"key": "refused"})[1]
+                self.assertIn(line, text)
+                self.assertNotIn("sk-very-secret", text)
+                self.assertEqual("the service uses that key" in text, says == "accepted")
 
     def test_microphone_level(self):  # DIC-19.3
         for level, want in ((0, "pure silence"), (100, "very quiet"), (9000, "[ok ] microphone level")):

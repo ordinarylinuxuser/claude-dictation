@@ -205,6 +205,7 @@ Clicking the icon opens its menu:
 - **Start/stop and cancel** the current dictation, and **paste the last dictation again**.
 - **Default mode**, **preview**, **auto-stop** and **technical wording** settings.
 - **History**, the **project glossary** (opens or creates `.claude/dictation.md`), the **project lexicon**, and **drafting the lexicon** from the project's code.
+- **Set the Anthropic API key**, which also says when the key is missing or refused.
 - **Restart service** and **hide the icon**.
 
 Middle-click starts or stops dictation.
@@ -212,6 +213,7 @@ Middle-click starts or stops dictation.
 **Settings from the command line:**
 - `dictate mode structure`, `dictate preview off`, `dictate autostop off` and `dictate tech on` change the defaults. They persist, and the tray follows them.
 - `dictate status` shows the current state.
+- `dictate key` sets a new Anthropic API key. It asks for it unseen, checks it with Anthropic for free, and it counts from the next dictation.
 
 **Notifications.** Every dictation uses one bubble that updates in place: Recording, Transcribing, Tidying up, then Pasted (or Copied / Cancelled / Too short).
 - Each state has a fixed title, icon and lifetime.
@@ -272,6 +274,7 @@ echo "um so like can you uh add a dash dash dry run flag to deploy dot sh" | ~/.
 | `ipc.py` | Talking to the service over its socket |
 | `tray.py` | The tray icon |
 | `doctor.py` | `dictate doctor` |
+| `key.py` | `dictate key`: asks for the API key, checks it, and saves it |
 | `prompts/cleanup.md` | The cleanup system prompt |
 | `prompts/lexicon-scan.md` | The system prompt that drafts a lexicon |
 

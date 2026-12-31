@@ -153,6 +153,7 @@ Acceptance:
 - A result much longer than what I said comes with a warning that it may be an answer.
 - A result that was cut off comes with a warning.
 - Once my words are text, a later failure still leaves them in the history.
+- When the key is missing or refused, the reason says how to set one.
 
 ## Getting it into Claude
 
@@ -227,6 +228,8 @@ Acceptance:
 - Mode, preview, auto-stop, and technical wording are in the menu, and match what I set with a command or a key.
 - The menu opens the history, the glossary, and the lexicon, and restarts the service.
 - Hiding the icon leaves dictation working, and the icon is back at the next login.
+- The menu has an item to set my API key.
+- When the key is missing, refused, or cannot be read, the menu and the tooltip say so, also after a restart.
 
 ### DIC-19. Know why nothing was heard
 
@@ -275,6 +278,10 @@ Acceptance:
 - The key is in a file only my user can read. Risk: high (money, privacy)
 - Claude Code never sees the key, so it is not billed for my sessions. Risk: high (money)
 - A new key counts from the next dictation, with no restart.
+- One command, or one item in the tray, asks for a new key without showing it. Risk: high (money, privacy)
+- Anthropic is asked about the key before it is saved. A refused key is not saved, and the one I had stays. Risk: high (money)
+- When the key cannot be checked, I am told why, and it is saved only on my yes.
+- When the key is set in the settings file, I am told that this one counts, and nothing is saved.
 
 ### DIC-23. Check my setup
 
@@ -286,6 +293,7 @@ Acceptance:
 - What is optional is marked as such, and does not count as a problem.
 - It shows the settings the service is really using.
 - It changes nothing, and never shows the key. Risk: high (privacy)
+- It asks Anthropic whether it takes my key, which costs nothing, and says when it is refused or could not be checked.
 
 ### DIC-24. Remove it cleanly
 

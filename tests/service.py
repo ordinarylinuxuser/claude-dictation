@@ -37,9 +37,13 @@ class Claude:
 
     def __init__(self, reply=None, warning=None) -> None:
         self.reply, self.warning, self.asked, self.warmed, self.last_model = reply, warning, [], 0, "stand-in"
+        self.key = ""  # what is wrong with the API key
 
     def warm(self) -> None:
         self.warmed += 1
+
+    def key_problem(self) -> str:
+        return self.key
 
     def __call__(self, raw, context, mode="clean", tech=False):
         self.asked.append((raw, mode, tech))

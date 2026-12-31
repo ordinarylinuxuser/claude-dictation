@@ -10,11 +10,14 @@ from pathlib import Path
 from typing import Any
 
 from . import ipc
+from .claude import KEY_TROUBLE
 from .config import APP, DESKTOP_ID, HISTORY_FILE, MODES, REPO_DIR, RUNTIME, SWITCHES, defaults, private_dir, set_mode
 from .notify import describe
 from .project import NotMade, glossary_path, lexicon_path
 from .windows import open_file
 
+KEY_LABEL = "Set the Anthropic API key…"
+KEY_MARK = {"missing": " (missing)", "unreadable": " (can't be read)", "refused": " (refused)"}
 COLORS = {"off": "#7f8c8d", "idle": "#3d6a99", "recording": "#d63a3a", "processing": "#d98e04"}
 
 
@@ -46,6 +49,8 @@ def headline(st: ipc.Status | None) -> str:
         return f"Recording {st['seconds']} s · {line}" + (f" · {more} earlier in progress" if more else "")
     if st["state"] == "processing":
         return f"Working: {st.get('stage_text') or 'processing'}" + (f" (+{more - 1} queued)" if more > 1 else "")
+    if st["mode"] != "raw" and st.get("key"):  # raw mode needs no key
+        return f"Not tidying: {KEY_TROUBLE[st['key']]}"
     return f"Ready · {line}"
 
 
@@ -55,7 +60,8 @@ def view(st: ipc.Status | None) -> dict:
     now = st["defaults"] if st else defaults()
     return {"headline": headline(st), "icon": f"dictate-{state}-{st['mode'] if st else now['mode']}",
             "toggle": "Stop and paste" if state == "recording" else "Start dictation", "running": st is not None,
-            "can_cancel": bool(st and st["can_cancel"]), "can_scan": bool(st and st["can_scan"]), "defaults": now}
+            "can_cancel": bool(st and st["can_cancel"]), "can_scan": bool(st and st["can_scan"]), "defaults": now,
+            "key": KEY_LABEL + KEY_MARK.get(st.get("key", "") if st else "", "")}
 
 
 def _background(call: Callable[..., object], *args: object) -> None:
@@ -66,6 +72,12 @@ def _background(call: Callable[..., object], *args: object) -> None:
 def _ask(cmd: str) -> None:
     with contextlib.suppress(ipc.Slow):  # the icon shows what became of it
         ipc.request({"cmd": cmd})
+
+
+def _run(*command: str) -> None:
+    """Starts a dictate command that shows its own dialogs or notifications."""
+    subprocess.Popen([str(REPO_DIR / "dictate.py"), *command], start_new_session=True,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def _edit(path_of: Callable[[], Path]) -> None:
@@ -129,9 +141,8 @@ class Tray:
         button("history", "Open dictation history", lambda: open_file(HISTORY_FILE) if HISTORY_FILE.exists() else None)
         button("glossary", "Edit project glossary", _edit, glossary_path)
         button("lexicon", "Edit project lexicon", _edit, lexicon_path)
-        button("scan", "Draft lexicon from the project's code…", lambda: subprocess.Popen(
-            [str(REPO_DIR / "dictate.py"), "lexicon", "scan", "--gui"], start_new_session=True,
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        button("scan", "Draft lexicon from the project's code…", _run, "lexicon", "scan", "--gui")
+        button("key", KEY_LABEL, _run, "key", "--gui")
         button("restart", "Restart dictation service",
                lambda: subprocess.run(["systemctl", "--user", "restart", APP]))
         menu.append(gtk.SeparatorMenuItem())
@@ -154,6 +165,7 @@ class Tray:
         try:
             items["headline"].set_label(now["headline"])
             items["toggle"].set_label(now["toggle"])
+            items["key"].set_label(now["key"])
             for key, on in (("toggle", now["running"]), ("repaste", now["running"]), ("cancel", now["can_cancel"]),
                             ("scan", now["can_scan"])):
                 items[key].set_sensitive(on)

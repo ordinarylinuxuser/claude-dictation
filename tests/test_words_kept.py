@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 import sandbox
-from claude_dictation import cleanup, config, daemon, history
+from claude_dictation import claude, cleanup, config, daemon, history
 from service import Claude, Service, until
 
 SAID = "um add a flag"
@@ -24,18 +24,26 @@ def editor(edit: str = "cat", code: int = 0) -> dict:
 class Fallback(unittest.TestCase):
     """The real Cleaner, with a stand-in for the anthropic package."""
 
-    class AuthenticationError(Exception): ...
-    class RateLimitError(Exception): ...
     class APIConnectionError(Exception): ...
 
     class APIStatusError(Exception):
-        status_code = 500
+        def __init__(self, status_code: int) -> None:
+            super().__init__("sk-1 is not valid")
+            self.status_code = status_code
+
+    def setUp(self):
+        config.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+        claude.KEY_FILE.write_text("sk-1\n")
+        self.addCleanup(claude.KEY_FILE.unlink, missing_ok=True)
+        self.cleaner = cleanup.Cleaner()
 
     def clean(self, result, mode="clean"):
+        self.result = result  # not bound to the client, which the Cleaner keeps
+
         def answer(**_):
-            if isinstance(result, Exception):
-                raise result
-            text, stop = result
+            if isinstance(self.result, Exception):
+                raise self.result
+            text, stop = self.result
             usage = SimpleNamespace(input_tokens=1, output_tokens=1, cache_read_input_tokens=0,
                                     cache_creation_input_tokens=0)
             return SimpleNamespace(model="m", usage=usage, stop_reason=stop,
@@ -43,19 +51,24 @@ class Fallback(unittest.TestCase):
         create = SimpleNamespace(create=answer)
         client = SimpleNamespace(messages=create, beta=SimpleNamespace(messages=create))
         client.with_options = lambda **_: client
-        errors = {name: getattr(self, name) for name in ("AuthenticationError", "RateLimitError", "APIConnectionError",
-                                                         "APIStatusError")}
-        package = SimpleNamespace(Anthropic=lambda **_: client, DefaultHttpxClient=lambda **_: None, **errors)
+        client.models = SimpleNamespace(retrieve=lambda _: answer())
+        package = SimpleNamespace(Anthropic=lambda **_: client, DefaultHttpxClient=lambda **_: None,
+                                  APIConnectionError=self.APIConnectionError, APIStatusError=self.APIStatusError)
         with mock.patch.dict("sys.modules", anthropic=package):
-            return sandbox.output(cleanup.Cleaner(), SAID, "", mode)[0]
+            if mode == "warm":
+                with mock.patch.object(cleanup, "log", self.log.append):
+                    self.cleaner.warm()
+                    until(lambda: self.log)
+                return None
+            return sandbox.output(self.cleaner, SAID, "", mode)[0]
 
     def test_words_as_heard_with_the_reason(self):  # DIC-12.1
         for result, mode, reason in (
-            (TypeError("no authentication method"), "clean", "no API key"),
-            (self.AuthenticationError(), "clean", "rejected the API key"),
+            (self.APIStatusError(401), "clean", "refused the API key. Set one from the tray, or with: dictate key"),
+            (self.APIStatusError(402), "clean", "no credit"),
             (self.APIConnectionError(), "clean", "no connection"),
-            (self.RateLimitError(), "clean", "rate limited"),
-            (self.APIStatusError(), "clean", "HTTP 500"),
+            (self.APIStatusError(429), "clean", "rate limited"),
+            (self.APIStatusError(500), "clean", "HTTP 500"),
             (("", "refusal"), "clean", "declined"),
             (("not json", "end_turn"), "structure", "could not be read"),
         ):
@@ -63,6 +76,31 @@ class Fallback(unittest.TestCase):
                 text, warning = self.clean(result, mode)
                 self.assertEqual(text, SAID)
                 self.assertIn(reason, warning)
+                self.assertNotIn("sk-1", warning)
+
+    def test_without_a_key_nobody_is_asked(self):  # DIC-12.1, DIC-12.5, DIC-22.3
+        claude.KEY_FILE.unlink()
+        with mock.patch.dict("os.environ", ANTHROPIC_API_KEY="claude-codes-own"):
+            text, warning = self.clean(AssertionError("asked"))
+        self.assertEqual(text, SAID)
+        self.assertIn("there is no API key. Set one from the tray, or with: dictate key", warning)
+
+    def test_remembers_which_key_was_refused(self):  # DIC-18.7
+        self.log: list[str] = []
+        good = ("Add a flag.", "end_turn")
+        for mode in ("clean", "warm"):
+            with self.subTest(mode):
+                self.clean(good)
+                self.assertEqual(self.cleaner.key_problem(), "")
+                self.clean(self.APIStatusError(401), mode)
+                self.assertEqual(self.cleaner.key_problem(), "refused")
+                self.clean(self.APIStatusError(500))
+                self.assertEqual(self.cleaner.key_problem(), "refused")
+                claude.KEY_FILE.write_text("sk-2\n")
+                self.assertEqual(self.cleaner.key_problem(), "")
+                claude.KEY_FILE.write_text("sk-1\n")
+        claude.KEY_FILE.unlink()
+        self.assertEqual(self.cleaner.key_problem(), "missing")
 
     def test_doubtful_results_carry_a_warning(self):  # DIC-12.2, DIC-12.3
         self.assertIn("may have answered", self.clean(("word " * 60, "end_turn"))[1])
@@ -72,9 +110,9 @@ class Fallback(unittest.TestCase):
 
 class Kept(unittest.TestCase):
     def test_a_later_failure_leaves_the_words(self):  # DIC-12.4
-        for claude, programs, cleaned in ((Claude(ValueError("odd")), {}, None),
+        for stand_in, programs, cleaned in ((Claude(ValueError("odd")), {}, None),
                                           (Claude("Add a flag."), {"wl_copy": "exit 1"}, "Add a flag.")):
-            with self.subTest(cleaned), Service(claude, programs=programs) as s:
+            with self.subTest(cleaned), Service(stand_in, programs=programs) as s:
                 s.say(SAID)
                 self.assertEqual((rows()[0]["raw"], rows()[0]["cleaned"]), (SAID, cleaned))
                 self.assertTrue(rows()[0]["error"])

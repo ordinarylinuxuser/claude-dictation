@@ -45,17 +45,22 @@ def read_head(root: Path, rel: str, limit: int) -> str:
     return data[:limit].decode("utf-8", errors="replace") + ("\n[... truncated]" if len(data) > limit else "")
 
 
-def write_in(root: Path, rel: str, text: str | bytes) -> Path:
-    """Writes a file in root, whole. It replaces a link, and refuses a folder that leads out of root."""
+def write_in(root: Path, rel: str, text: str | bytes, mode: int = 0o666) -> Path:
+    """Writes a file in root, whole. It replaces a link, and refuses a folder that leads out of root.
+
+    mode: who may read it, from the first byte on, as far as the umask allows."""
     target = root / rel
     target.parent.mkdir(parents=True, exist_ok=True)
     if not target.parent.resolve().is_relative_to(root.resolve()):
         raise PermissionError(f"{target.parent} leads out of the project, so nothing was written there")
     new = target.with_name(f".{target.name}.new")
     new.unlink(missing_ok=True)
-    with new.open("xb") as f:
-        f.write(text.encode() if isinstance(text, str) else text)
-    return new.replace(target)
+    try:
+        with open(os.open(new, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode), "wb") as f:
+            f.write(text.encode() if isinstance(text, str) else text)
+        return new.replace(target)
+    finally:
+        new.unlink(missing_ok=True)  # still there only when something failed
 
 
 def resolve_project(explicit: str | None = None) -> Path | None:

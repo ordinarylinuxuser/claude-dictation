@@ -40,6 +40,7 @@ class Status(TypedDict):
     lexicon: bool
     can_scan: bool
     can_cancel: bool
+    key: str  # "", or what is wrong with the API key: missing, unreadable or refused
     seconds: int
     whisper: str
     settings: NotRequired[dict[str, str]]  # only when asked for

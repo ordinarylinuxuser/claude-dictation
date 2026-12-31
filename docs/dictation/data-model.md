@@ -15,7 +15,7 @@ What dictation keeps, how it is shaped, and what removes it. There is no databas
 | File | What it holds | Kept |
 | --- | --- | --- |
 | `~/.config/dictate/env` | `DICTATE_*` settings, one a line | Until `--purge` |
-| `~/.config/dictate/anthropic_key` | The API key | Until `--purge` |
+| `~/.config/dictate/anthropic_key` | The API key, on one line. The installer or `dictate key` writes it. | Until `--purge`, or a new key replaces it |
 | `~/.config/dictate/glossary.md`, `lexicon.md` | Personal names and terms | Until `--purge` |
 | `~/.config/dictate/system-prompt.md` | A replacement for the tidying prompt, if the user made one | Until `--purge` |
 | `~/.local/state/dictate/history.jsonl` | One dictation a line | Each line for 90 days, or `DICTATE_HISTORY_DAYS`. The service deletes older ones when it starts, and four times a day |

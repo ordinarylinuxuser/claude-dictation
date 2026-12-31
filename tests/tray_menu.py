@@ -24,10 +24,10 @@ def expect(what, want) -> None:
         time.sleep(0.01)
 
 
-def status(state: str, **defaults) -> dict:
+def status(state: str, key: str = "", **defaults) -> dict:
     defaults = {"mode": "clean", "preview": True, "autostop": True, "tech": False, **defaults}
     return {"state": state, "stage_text": "", "pending": 0, "project": "", "lexicon": True, "can_scan": True,
-            "can_cancel": state != "idle",
+            "can_cancel": state != "idle", "key": key,
             "seconds": 3, "defaults": defaults, **defaults}
 
 
@@ -46,6 +46,12 @@ assert items["toggle"].get_label() == "Stop and paste" and items["cancel"].get_s
 t.refresh(None)
 assert not items["toggle"].get_sensitive() and "not running" in items["headline"].get_label()
 t.refresh(status("idle"))
+
+t.refresh(status("idle", key="refused"))
+assert items["key"].get_label() == "Set the Anthropic API key… (refused)"
+assert "refused the API key" in items["headline"].get_label()
+t.refresh(status("idle"))
+assert items["key"].get_label() == "Set the Anthropic API key…"
 
 for key in ("toggle", "cancel", "repaste"):
     asked.clear()
@@ -68,6 +74,8 @@ items["restart"].activate()
 expect(lambda: ran, [["systemctl", "--user", "restart", "dictate"]])
 items["scan"].activate()
 expect(lambda: ran[-1][1:], ["lexicon", "scan", "--gui"])
+items["key"].activate()
+expect(lambda: ran[-1][1:], ["key", "--gui"])
 
 quits = []
 Gtk.main_quit = lambda: quits.append(1)

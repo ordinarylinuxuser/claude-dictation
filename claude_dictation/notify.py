@@ -28,6 +28,7 @@ NOTICES = {
     "check":        ("Check the result",      "dialog-warning",         "attention"),
     "nothing":      ("Nothing to paste",      "dialog-information",     "attention"),
     "not-opened":   ("Could not open it",     "dialog-warning",         "attention"),
+    "key":          ("The API key",           "dialog-password",        "attention"),
     "error":        ("Dictation failed",      "dialog-error",           "error"),
     "unavailable":  ("Dictation unavailable", "dialog-error",           "error"),
 }
