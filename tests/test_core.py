@@ -109,10 +109,21 @@ class Reasoning(unittest.TestCase):
 class Asking(unittest.TestCase):
     def test_follows_no_redirect(self):  # the threat model's SEC-NET: the words go to API_URL only
         package = mock.MagicMock()
-        with mock.patch.dict("sys.modules", anthropic=package):
+        with mock.patch.dict("sys.modules", anthropic=package), \
+                mock.patch.dict("os.environ", ANTHROPIC_CUSTOM_HEADERS="x-api-key: another"):
             claude.new_client("key", 5)
+            self.assertNotIn("ANTHROPIC_CUSTOM_HEADERS", claude.os.environ)
+        self.assertEqual(package.Anthropic.call_args.kwargs["api_key"], "key")
         package.DefaultHttpxClient.assert_called_once_with(follow_redirects=False)
         self.assertIs(package.Anthropic.call_args.kwargs["http_client"], package.DefaultHttpxClient.return_value)
+
+    def test_why_it_failed_without_the_errors_own_words(self):  # DIC-12.1
+        for status, words in ((401, "refused the API key"), (402, "no credit"), (403, "may not use m"),
+                              (404, "no model called m"), (429, "rate limited"), (500, "HTTP 500"),
+                              (None, "no connection")):
+            e = RuntimeError("sk-secret")
+            e.status_code = status
+            self.assertIn(words, claude.why(e, "m"))
 
     def test_a_model_that_can_be_has_a_substitute(self):
         for model, stream, where in (("claude-haiku-5-5", False, "messages.create"),

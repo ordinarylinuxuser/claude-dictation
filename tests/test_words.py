@@ -6,10 +6,11 @@ import subprocess
 import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 import sandbox
-from claude_dictation import cleanup, cli, config, daemon, lexicon, project, tray
+from claude_dictation import claude, cleanup, cli, config, daemon, lexicon, project, tray
 from claude_dictation.tray import headline
 from service import Claude, Service
 
@@ -323,6 +324,21 @@ class Scan(Folder):
         with mock.patch.object(tray.ipc, "notice") as notice:
             tray._edit(project.glossary_path)
         self.assertEqual(notice.call_args.args[0], "not-opened")
+
+    def test_without_a_key_it_says_how_to_set_one(self):  # DIC-12.5
+        with mock.patch.object(lexicon, "digest", side_effect=AssertionError("read the project")), \
+                self.assertRaisesRegex(RuntimeError, "no API key. Set one from the tray"):
+            lexicon.draft(self.root)
+
+    def test_a_refused_key_says_how_to_set_another(self):  # DIC-12.5
+        class Refused(Exception):
+            status_code = 401
+        package = SimpleNamespace(APIStatusError=Refused, APIConnectionError=OSError)
+        with mock.patch.dict("sys.modules", anthropic=package), mock.patch.object(lexicon, "new_client"), \
+                mock.patch.object(lexicon, "current_key", lambda: claude.Key("sk-1", False, "")), \
+                mock.patch.object(lexicon, "ask", side_effect=Refused("sk-1")), \
+                self.assertRaisesRegex(RuntimeError, "^Anthropic refused the API key. Set one from the tray"):
+            lexicon.draft(self.root)
 
     def test_the_example_does_not_count_as_mine(self):  # DIC-11.1
         path = project.lexicon_path()

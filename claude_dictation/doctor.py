@@ -7,7 +7,7 @@ import wave
 
 from . import config, ipc, windows
 from .audio import peak_level, record_command
-from .claude import api_key
+from .claude import KEY_FILE, KEY_TROUBLE, current_key, key_trouble
 from .clipboard import clip_helper
 from .config import (
     APP,
@@ -29,6 +29,23 @@ from .config import (
 )
 from .project import lexicon_files, resolve_project
 
+# Run by the environment's Python, as the anthropic package is only there. Its argument is this repo.
+_KEY_CHECK = """import sys
+sys.path.insert(0, sys.argv[1])
+from claude_dictation import claude
+print(claude.check_key(claude.current_key().value) or "accepted")
+"""
+
+
+def _ask_about_key() -> str:
+    """"accepted", or why not. It costs nothing."""
+    try:
+        r = subprocess.run([str(VENV_PYTHON), "-I", "-c", _KEY_CHECK, str(REPO_DIR)], capture_output=True, text=True,
+                           timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return "could not be checked"
+    return r.stdout.strip() or "could not be checked"
+
 
 def run(mic: bool) -> int:
     problems = 0
@@ -48,11 +65,17 @@ def run(mic: bool) -> int:
     ok = VENV_PYTHON.exists() and subprocess.run([str(VENV_PYTHON), "-I", "-c", "import anthropic, faster_whisper"],
                                                  capture_output=True).returncode == 0
     check(ok, "Python environment with anthropic and faster-whisper", str(REPO_DIR / "install.sh"))
-    check(api_key() is not None, "Anthropic API key configured",
-          f"install -Dm600 /dev/stdin {CONFIG_DIR / 'anthropic_key'}  (paste the key, Enter, Ctrl+D)")
-    key_file = CONFIG_DIR / "anthropic_key"
-    if key_file.is_file():
-        check(not key_file.stat().st_mode & 0o077, "only you can read the API key file", f"chmod 600 {key_file}")
+    key = current_key()
+    check(not key.problem, "Anthropic API key can be read" if key.problem == "unreadable" else
+          "Anthropic API key configured", key_trouble(key.problem, key.from_settings) if key.problem else "")
+    if KEY_FILE.is_file():
+        check(not KEY_FILE.stat().st_mode & 0o077, "only you can read the API key file", f"chmod 600 {KEY_FILE}")
+    answer = _ask_about_key() if ok and not key.problem else ""
+    if answer:
+        taken = answer == "accepted"
+        check(taken, "Anthropic accepts the API key" + ("" if taken else f" ({answer})"),
+              key_trouble("refused", key.from_settings) if answer == KEY_TROUBLE["refused"] else
+              "run dictate doctor again once that is solved")
     for problem in config.SETTING_PROBLEMS:
         check(False, problem, f"edit {CONFIG_DIR / 'env'}")
     for unit, optional in ((APP, False), ("dictate-tray", True), ("ydotool", False)):
@@ -61,6 +84,8 @@ def run(mic: bool) -> int:
         check(active, f"service {unit} running", f"systemctl --user enable --now {unit}", optional=optional)
     status = ipc.status(settings=True)
     check(status is not None, "dictation service answers", f"journalctl --user -u {APP}")
+    if answer == "accepted" and status and status.get("key"):
+        check(False, "the service uses that key", f"systemctl --user restart {APP}")
     used = status.get("settings") if status else None
     if used is not None:
         old = [name for name, value in config.in_use().items() if used.get(name) != value]

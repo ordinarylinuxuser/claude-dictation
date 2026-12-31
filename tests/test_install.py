@@ -101,7 +101,7 @@ class Install(Machine):
     def test_packages_only_on_a_yes(self):  # DIC-21.2
         (self.programs.dir / "kdialog").unlink()
         for answers, code, asked in (((), 1, 0), ((("[y/N] ", "n"),), 1, 0),
-                                     ((("[y/N] ", "y"), ("(Enter to skip): ", "")), 0, 1)):
+                                     ((("[y/N] ", "y"), ("Press Enter to skip it.\n", "")), 0, 1)):
             with self.subTest(answers=answers):
                 got, text = self.run_script("install.sh", answers=answers)
                 times = len(self.programs.calls("sudo pacman -S --needed kdialog"))
@@ -164,13 +164,16 @@ class Install(Machine):
             self.assertEqual((code, self.tree(), self.programs.calls("systemctl")), (0, before, []))
             self.assertIn(step, text)
 
-    def test_the_key(self):  # DIC-22.1, DIC-22.2, DIC-22.3
-        code, text = self.run_script("install.sh", answers=(("(Enter to skip): ", "sk-typed"),))
-        key = self.config / "anthropic_key"
-        self.assertEqual((code, key.read_text(), key.stat().st_mode & 0o777), (0, "sk-typed\n", 0o600))
-        self.assertNotIn("sk-typed", text + self.typed)
-        self.assertEqual([name for name, content in self.tree().items() if b"sk-typed" in content],
-                         [".config/dictate/anthropic_key"])  # nowhere Claude Code would find it
+    def test_the_key(self):  # DIC-22.1
+        """dictate key asks for it, unseen, and saves it: see test_key.py."""
+        asked = f"venv-python -I {self.repo}/dictate.py key"
+        for answers, times in (((), 0), ((("Press Enter to skip it.\n", ""),), 1)):  # with no terminal, it is not asked
+            code, text = self.run_script("install.sh", answers=answers)
+            self.assertEqual((code, self.programs.calls("venv-python").count(asked)), (0, times), text)
+            self.assertIn("No API key yet", text)
+        (self.config / "anthropic_key").write_text("key")
+        self.run_script("install.sh", answers=(("already configured.\n", ""),))
+        self.assertEqual(self.programs.calls("venv-python").count(asked), 1)
 
 
 class Uninstall(Machine):

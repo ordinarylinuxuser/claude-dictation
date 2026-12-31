@@ -6,7 +6,7 @@ The order every area's stories are built in, chunk by chunk. How it is made, and
 
 | Area | Stories | Frames | Architecture | Build |
 | --- | --- | --- | --- | --- |
-| [dictation](build-order/dictation.md) | Done 2026-12-28 | Done 2026-12-28: none needed, by D-DS-001 | Done 2026-12-28 | Done 2026-12-28: CH-07 the last |
+| [dictation](build-order/dictation.md) | Done 2026-12-28 | Done 2026-12-28: none needed, by D-DS-001 | Done 2026-12-28 | Done 2026-12-31: CH-08 the last |
 
 ## Chunks
 

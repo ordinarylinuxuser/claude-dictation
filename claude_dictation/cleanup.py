@@ -5,7 +5,7 @@ import json
 import threading
 from typing import Any
 
-from .claude import answer_text, api_key, ask, new_client, reasoning
+from .claude import answer_text, ask, current_key, failure, key_trouble, new_client, reasoning, refused
 from .config import (
     CLAUDE_MODEL,
     CONFIG_DIR,
@@ -86,10 +86,10 @@ class Cleaner:
         self._client = None
         self._key: str | None = None
         self._lock = threading.Lock()
+        self._refused: str | None = None  # the key that Anthropic did not take
         self.last_model: str | None = None  # the model that actually answered (a fallback included)
 
-    def _get_client(self) -> Any:
-        key = api_key()
+    def _get_client(self, key: str) -> Any:
         with self._lock:
             if self._client is None or key != self._key:  # a changed key file takes effect at once
                 self._client = new_client(key, timeout=20.0)
@@ -100,10 +100,26 @@ class Cleaner:
         """Opens the HTTPS connection before it is needed (a free metadata call, no tokens)."""
         def run() -> None:
             try:
-                self._get_client().models.retrieve(CLAUDE_MODEL)
+                self._get_client(key.value).models.retrieve(CLAUDE_MODEL)
+                self._heard(key.value)
             except Exception as e:  # warming is best effort; the real call reports problems
+                self._heard(key.value, e)
                 log(f"warm-up skipped: {type(e).__name__}")
-        threading.Thread(target=run, daemon=True).start()
+        key = current_key()
+        if not key.problem:
+            threading.Thread(target=run, daemon=True).start()
+
+    def _heard(self, key: str, e: Exception | None = None) -> None:
+        """Notes whether Anthropic takes this key, after an answer or an error. Other errors say nothing about it."""
+        if e and refused(e):
+            self._refused = key
+        elif not e and self._refused == key:
+            self._refused = None
+
+    def key_problem(self) -> str:
+        """"missing", "unreadable" or "refused", as in KEY_TROUBLE, or "" when nothing is wrong with the key."""
+        key = current_key()
+        return key.problem or ("refused" if key.value == self._refused else "")
 
     def __call__(self, transcript: str, context: str, mode: str = "clean",
                  tech: bool = False) -> tuple[str, str | None]:
@@ -114,6 +130,9 @@ class Cleaner:
         transcript = transcript.strip()
         if mode == "raw" or not transcript:
             return transcript, None
+        key = current_key()
+        if key.problem:
+            return transcript, f"not tidied: {key_trouble(key.problem, key.from_settings)}"
         import anthropic
 
         head = ""
@@ -133,23 +152,15 @@ class Cleaner:
         request = {"model": model, "max_tokens": 16000, "system": load_system_prompt(), "thinking": thinking,
                    "output_config": output_config, "messages": [{"role": "user", "content": user}]}
         try:
-            resp = ask(self._get_client().with_options(timeout=timeout), request)
+            resp = ask(self._get_client(key.value).with_options(timeout=timeout), request)
+            self._heard(key.value)
             self.last_model = resp.model
             u = resp.usage
             log(f"cleanup: {resp.model}, {u.input_tokens} in (+{u.cache_read_input_tokens or 0} cached, "
                 f"+{u.cache_creation_input_tokens or 0} cache write), {u.output_tokens} out")
-        except TypeError as e:  # the SDK raises this when it finds no credentials at all
-            if "authentication" not in str(e):
-                raise
-            return transcript, "not tidied: there is no API key. To add one, run: dictate doctor"
-        except anthropic.AuthenticationError:
-            return transcript, "not tidied: Anthropic rejected the API key"
-        except anthropic.RateLimitError:
-            return transcript, "not tidied: too many requests for now (rate limited)"
-        except anthropic.APIStatusError as e:
-            return transcript, f"not tidied: Anthropic had a problem (HTTP {e.status_code})"
-        except anthropic.APIConnectionError:
-            return transcript, "not tidied: no connection to Anthropic"
+        except (anthropic.APIStatusError, anthropic.APIConnectionError) as e:
+            self._heard(key.value, e)
+            return transcript, f"not tidied: {failure(e, model, key)}"
         if resp.stop_reason == "refusal":
             return transcript, "not tidied: Claude declined to rewrite this"
         text = answer_text(resp)

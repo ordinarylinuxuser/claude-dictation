@@ -30,7 +30,7 @@ Where dictation spends its time, how large its data gets, and what each path may
 | From speech to pasted text | `claude_dictation/transcribe.py`, `claude_dictation/cleanup.py`, `claude_dictation/deliver.py`, `claude_dictation/clipboard.py` | For each dictation, while the user waits | One recording and its context | 4 seconds in clean mode, 6 in structure mode | PERF-BLOCK |
 | The hook | `claude_dictation/project.py`, `claude_dictation/config.py`, `dictate.py` | With each prompt in Claude Code | One small file | 0.2 seconds | PERF-START |
 | Paste again | `claude_dictation/history.py` | When asked, while the user waits | The history | 0.3 seconds | PERF-BOUND |
-| The tray's look at the service | `claude_dictation/tray.py`, `claude_dictation/ipc.py` | Twice a second | The switches, and one request | No load anyone could notice | PERF-BOUND |
+| The tray's look at the service | `claude_dictation/tray.py`, `claude_dictation/ipc.py` | Twice a second | The switches, the key file, and one request | No load anyone could notice | PERF-BOUND |
 
 ## Known costs
 

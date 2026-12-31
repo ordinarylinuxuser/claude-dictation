@@ -59,7 +59,7 @@ Two kinds, each with one owner, `config.py`.
 - **Names.** Claude gets each glossary name with how it sounds or is written, and not what it is. Told what a name means, it put the name in where nobody said it.
 - **Tidying.** One request to Claude per dictation. The prompt says to rewrite, and never to answer.
 - **Structure mode.** Claude returns JSON of a fixed shape, and our code lays it out. So the layout does not depend on the model.
-- **Claude.** What the tidying and the lexicon scan share, such as the key and the client, is in `claude.py`.
+- **Claude.** What the tidying and the lexicon scan share, such as the key and the client, is in `claude.py`. Only dictation's own key is used, never Claude Code's. The service remembers which key was refused, and asks about the key when it starts, so the tray can say so.
 - **Falling back.** Anything that stops the request gives the words as heard, with the reason.
 
 ## Pasting

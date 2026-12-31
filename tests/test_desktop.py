@@ -165,6 +165,15 @@ class Tray(unittest.TestCase):
             self.assertIn("Ready · Clean mode", tray.headline(s.daemon.status()))
             s.record(mode="structure")
             self.assertRegex(tray.headline(s.daemon.status()), r"Recording \d+ s · Structure mode")
+            s.do("cancel")
+            for problem, words in (("missing", "there is no API key"), ("refused", "Anthropic refused the API key")):
+                s.claude.key = problem  # DIC-18.7
+                self.assertEqual(tray.headline(s.daemon.status()), f"Not tidying: {words}")
+                config.set_mode("raw")  # which needs no key
+                self.assertIn("Ready · Raw mode", tray.headline(s.daemon.status()))
+                config.set_mode("clean")
+            old = {k: v for k, v in s.daemon.status().items() if k != "key"}  # from a service before this
+            self.assertIn("Ready", tray.headline(old))
         tray.write_icons(sandbox.ROOT / "icons")
         icons = {p.name: p.read_text() for p in (sandbox.ROOT / "icons").iterdir()}
         self.assertEqual(len(set(icons.values())), len(tray.COLORS) * len(config.MODES))  # each looks different

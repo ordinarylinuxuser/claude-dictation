@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 from typing import TypedDict
 
-from .claude import answer_text, api_key, ask, new_client, reasoning
+from .claude import answer_text, ask, current_key, failure, key_trouble, new_client, reasoning
 from .config import LEXICON_FILES, SCAN_EFFORT, SCAN_MODEL, SCAN_PROMPT_FILE, log
 from .project import LONGEST_LEXICON, NEVER_READ, glossary_file, inside, read_head, without_comments, write_in
 
@@ -188,13 +188,21 @@ class ScanStats(TypedDict):
 
 
 def draft(root: Path, existing: str | None = None) -> tuple[str, ScanStats]:
-    """Returns (lexicon Markdown, stats)."""
+    """Returns (lexicon Markdown, stats). Raises RuntimeError with the reason when Claude could not be asked."""
+    key = current_key()
+    if key.problem:
+        raise RuntimeError(key_trouble(key.problem, key.from_settings))
+    import anthropic
+
     text = digest(root, existing)
     thinking, output_config = reasoning(SCAN_MODEL, SCAN_EFFORT)
     request = {"model": SCAN_MODEL, "max_tokens": 16000, "system": SCAN_PROMPT_FILE.read_text(), "thinking": thinking,
                "output_config": output_config, "messages": [{"role": "user", "content": text}]}
     t0 = time.monotonic()
-    resp = ask(new_client(api_key(), timeout=300.0), request, stream=True)
+    try:
+        resp = ask(new_client(key.value, timeout=300.0), request, stream=True)
+    except (anthropic.APIStatusError, anthropic.APIConnectionError) as e:
+        raise RuntimeError(failure(e, SCAN_MODEL, key)) from None
     if resp.stop_reason == "refusal":
         raise RuntimeError("the model declined to draft a lexicon for this project")
     out = re.sub(r"^```(?:markdown|md)?\n|\n```$", "", answer_text(resp)).strip()

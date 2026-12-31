@@ -63,6 +63,11 @@ def env(name: str, default: str) -> str:
     return value
 
 
+def in_settings_file(name: str) -> bool:
+    """Whether the settings file gives a DICTATE_* setting a value."""
+    return bool(_FILE.get(f"DICTATE_{name}"))
+
+
 def number(name: str, default: float) -> float:
     """A setting that must be a number of zero or more. A wrong one falls back, so it never stops the service."""
     value = env(name, str(default))

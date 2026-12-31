@@ -400,7 +400,7 @@ class Daemon:
             "tech": job.tech if job else now["tech"],
             "defaults": now,
             "project": str(shown or ""), "lexicon": bool(lexicon_files(shown)), "can_scan": project is not None,
-            "can_cancel": can_cancel,
+            "can_cancel": can_cancel, "key": self.clean.key_problem(),
             "seconds": round(rec.recorder.seconds) if rec else 0, "whisper": WHISPER_MODEL,
         }
         if settings:
@@ -462,6 +462,8 @@ class Daemon:
         for problem in SETTING_PROBLEMS:
             log(problem)
         threading.Thread(target=self._forget, daemon=True).start()
+        if default_mode() != "raw":
+            self.clean.warm()  # so the tray says at once when the key is refused
 
         def end(*_: object) -> None:
             SOCK.unlink(missing_ok=True)

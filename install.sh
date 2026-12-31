@@ -133,12 +133,10 @@ if have_key; then
 elif $DRY; then
   note "would ask for an Anthropic API key"
 elif [[ -t 0 ]]; then
-  read -rsp "    Anthropic API key for the cleanup step (Enter to skip): " key; echo
-  if [[ -n $key ]]; then (umask 077; printf '%s\n' "$key" >"$CONFIG/anthropic_key"); chmod 600 "$CONFIG/anthropic_key"; note "Saved."; fi
-  unset key
+  note "The next step asks for your Anthropic API key, for tidying what you say. Press Enter to skip it."
+  "$REPO/dictate.py" key || true  # skipped, or it has said what went wrong
 fi
-have_key || $DRY || note "No API key yet: dictations will paste the raw transcript. Add one later with:
-      install -Dm600 /dev/stdin $CONFIG/anthropic_key"
+have_key || $DRY || note "No API key yet: dictations will paste the raw transcript. Set one later from the tray, or with: dictate key"
 
 step "Desktop entry"
 run mkdir -p "$APPS"

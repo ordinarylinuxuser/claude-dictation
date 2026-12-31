@@ -69,8 +69,9 @@ class Requests(unittest.TestCase):
 
     def test_the_service_clears_the_history_when_it_starts(self):  # DIC-20.4
         cleared = threading.Event()
-        with mock.patch.object(daemon.history, "forget_old", cleared.set), Listening():
+        with mock.patch.object(daemon.history, "forget_old", cleared.set), Listening() as s:
             self.assertTrue(cleared.wait(5))
+            until(lambda: s.claude.warmed)  # which finds out at once when the key is refused: DIC-18.7
 
     def test_a_wav_that_is_not_there(self):
         for args in (["file"], ["file", "no-such.wav"]):
