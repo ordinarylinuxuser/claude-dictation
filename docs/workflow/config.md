@@ -301,8 +301,18 @@ The append-only logs, by kind.
   // Real wasted effort, the change it led to, and whether the change held.
   "efficiencyLog": "docs/log/efficiency-log.md",
 
-  // The review ledger: open and fixed findings, written only by the code-review-ledger skill.
+  // The review ledger's shared file: the findings from before v2.36.0, each edited where it stands.
+  // New ones go in logs.ledgerReviews.
   "ledger": "docs/log/review/findings.md",
+
+  // The review ledger's folder of one file per pull request: its review runs and the findings they
+  // raised, so two pull requests do not conflict. Work on the base branch itself shares one file a
+  // week, which `wf ledger prune` folds the pull requests' files into once they are over 7 days
+  // old. `wf ledger summary` puts every file in one page.
+  // Why: Every review run edited the same lines of one file, so of 92 merges of main into a pull
+  //      request in a project of five, 78 conflicted in the ledger, and GitHub runs no check while
+  //      one does; with a file per pull request, 4 did (replayed 2026-12-30).
+  "ledgerReviews": "docs/log/review/reviews",
 
   // The closed findings' summary: one row per closed finding, each linking to its details.
   "ledgerClosed": "docs/log/review/closed.md",
@@ -684,13 +694,21 @@ The code review: its rubric, threat model, hot paths, scans, and models.
 
   // One comment on each pull request, posted and then edited on each push by the review workflow:
   // the last run, and tables of the findings fixed, closed by a decision, and still open, from the
-  // ledger against the base's. A fork's pull request gets none. With logs.ledgerKeep "drop", a
-  // verified finding is gone, so the comment lists it by ID only.
+  // ledger against the base's. A fork's pull request gets none.
   // Why: A reviewer of a pull request saw neither what the review found nor what was done with it,
   //      and a project that reviewed in pull requests before the kit kept its findings in them; a
   //      comment, not the body, keeps the tables out of main's history (the owner's call,
   //      2026-12-21).
-  "prComment": false
+  "prComment": false,
+
+  // The review ledger's summary on GitHub: each time the base branch changes, a workflow of its own
+  // puts every finding, and where the reviews stand, in one page on the branch wf/review-summary.
+  // Its job may write to the repository. Off by default.
+  // Why: With a ledger file per pull request, no file on the base branch holds every finding, and
+  //      one that did would conflict in every pull request again; a page built on a branch of its
+  //      own is always whole, and nothing merges it. Off by default: its job may write to the
+  //      repository (the owner's call, 2026-12-30).
+  "summaryPage": false
 }
 ```
 

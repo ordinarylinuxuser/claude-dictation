@@ -141,7 +141,7 @@ Before the commit proposal, in this order. The parts below say how.
 The `code-review-ledger` skill runs in diff mode.
 
 - The reviewer picks a deep or light run, or defers it to a later run, which then reviews every deferred chunk at once. A light run is logged in the ledger, and the next deep run covers it.
-- It runs the scans and the read-only `code-reviewer` agent, writes its findings to [the ledger](../log/review/findings.md), and asks the reviewer once to accept, defer, or reject each new one.
+- It runs the scans and the read-only `code-reviewer` agent, writes its findings to the pull request's own file of the review ledger, which `npx wf ledger summary` puts in one page with the rest, and asks the reviewer once to accept, defer, or reject each new one.
 - The rubrics are [code-standards.md](code-standards.md), [data-standards.md](data-standards.md), and [performance-standards.md](performance-standards.md). The reviewer can also ask for a full review at any time.
 - `review.gates.chunk` `"light"` or `"deep"` asks the chunk end for that run or a deeper one, with no deferral. With `review.gates.commit` on, the `commit` skill reviews each code commit too.
 - With `review.gates.pr` on, every pull request's head needs a run, a deep one for `"deep"`, on any track; CI's review job checks it with `npx wf review check`.

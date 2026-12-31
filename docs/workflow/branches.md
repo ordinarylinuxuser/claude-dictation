@@ -97,7 +97,9 @@ A pull request's body starts with its track, so `main`'s history tells which chu
 
 `npx wf doctor` warns when a project wrote its own `check.yml` while `github.checkWorkflow` is off, and fails when the kit's has drifted from the config. Why it works this way, and what was weighed, is in the kit's `docs/features/check-groups.md`.
 
-The append-only logs carry `merge=union` in `.gitattributes`, from `docs.union`, so rows added on two branches both land. GitHub's own merge ignores it, so a pull request behind `main` shows a conflict there; the `pull-request` skill rebases it locally, which resolves the rows, before it merges.
+The append-only logs carry `merge=union` in `.gitattributes`, from `docs.union`, so rows added on two branches both land. GitHub's own merge ignores it, so a pull request behind `main` shows a conflict there; the `pull-request` skill brings the base in locally, which resolves the rows.
+
+With `review.gates.pr` on it does so by a merge, since a rebase leaves the review's commit behind; with it off, by a rebase.
 
 A question that waits on someone who holds a role is one of these:
 
